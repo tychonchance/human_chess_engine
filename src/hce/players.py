@@ -11,10 +11,21 @@ import sys
 from .config import ROOT, VENV_BIN, engines_cfg, path
 
 # Clock for engines that ignore time (Maia-3, the hybrid player): long enough
-# that they never lose on time. Stockfish anchors get a real clock; their
-# strength is set by the skill level's fixed search depth, not by the clock.
+# that they never lose on time.
 NO_CLOCK = "36000+0"
-ANCHOR_TC = "10+0.1"
+
+
+def anchor_depth(elo: int) -> int:
+    """Search depth at which Stockfish's UCI_Elo makes its weak pick.
+
+    Stockfish maps UCI_Elo to a skill level (search.h, Skill) and picks its
+    move when the iteration at depth 1 + int(level) completes; deeper search
+    does not change the move. Limiting anchors to that depth gives the
+    calibrated strength without any dependence on clock or machine speed.
+    """
+    e = (elo - 1320) / (3190 - 1320)
+    level = min(19.0, max(0.0, ((37.2473 * e - 40.8525) * e + 22.2943) * e - 0.311438))
+    return 1 + int(level)
 
 
 def maia(elo: int, model: str | None = None) -> dict:
@@ -65,7 +76,8 @@ def fastchess_args(p: dict, seed: int) -> list[str]:
     if p["kind"] == "sf_elo":
         return ["-engine", f"cmd={path('stockfish')}", f"name={n}",
                 "option.UCI_LimitStrength=true", f"option.UCI_Elo={p['elo']}",
-                "option.Threads=1", "option.Hash=16", f"tc={ANCHOR_TC}"]
+                "option.Threads=1", "option.Hash=16", f"tc={NO_CLOCK}",
+                f"depth={anchor_depth(p['elo'])}"]
     if p["kind"] == "hybrid":
         def uci(v):
             return str(v).lower() if isinstance(v, bool) else str(v)
