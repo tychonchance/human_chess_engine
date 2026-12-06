@@ -1,0 +1,57 @@
+# Human Chess Engine
+
+The language of a research project that looks for the strongest chess algorithm a human can carry out in their head, as a partner to their own intuition.
+
+## The player
+
+**Human**:
+The person who executes the algorithm: a player of a given rating with world-class memory and mental arithmetic.
+_Avoid_: user, operator
+
+**Intuition model**:
+The network that stands in for the **Human**'s intuition in simulation, set to a target rating.
+_Avoid_: Maia (except when naming the specific model), policy, bot
+
+**Candidate**:
+One of the 2–3 moves the **Human** proposes by intuition in a position; the algorithm only ever chooses among candidates.
+_Avoid_: option, proposal
+
+**Forcing move**:
+A check, capture or promotion, which may be added to the **Candidates** because a human can list them quickly.
+
+**Hybrid player**:
+The **Human** (or **Intuition model**) together with the **Trigger** and **Max Calculation**, playing as one.
+_Avoid_: engine, system
+
+## Deciding a move
+
+**Critical move**:
+A move on which the **Hybrid player** calculates instead of playing its intuitive choice.
+_Avoid_: hard move, key move
+
+**Trigger**:
+The rule or sense that decides whether a move is a **Critical move**.
+_Avoid_: detector, classifier
+
+**Max Calculation**:
+The hand-executed procedure that compares the **Candidates** on a **Critical move**, by building a small tree and scoring its leaves with the **Evaluator**.
+_Avoid_: search, Max Calc
+
+**Evaluator**:
+The memorised scoring rule applied to positions in **Max Calculation**.
+_Avoid_: eval function, net (unless it is one)
+
+**Judge**:
+A perfect stand-in for **Max Calculation** (a deep engine) used only to measure the **Ceiling**.
+_Avoid_: oracle (reserved for the oracle **Trigger**)
+
+## Measuring
+
+**Ceiling**:
+The strength of a **Hybrid player** whose **Judge** always picks the best **Candidate**: the most any **Evaluator** could add for a given candidate set and **Trigger**.
+
+**Anchor**:
+A strength-limited Stockfish whose nominal rating is held fixed to define the rating scale.
+
+**Elo gained**:
+A **Hybrid player**'s rating minus the **Intuition model**'s rating alone at the same setting; the headline measure, set against human-hours of calculation per game.
