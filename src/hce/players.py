@@ -43,7 +43,14 @@ def hybrid(**params) -> dict:
     return {"kind": "hybrid", **params}
 
 
+def turing() -> dict:
+    """Turing's paper machine (src/hce/turing.py)."""
+    return {"kind": "turing"}
+
+
 def name(p: dict) -> str:
+    if p["kind"] == "turing":
+        return "turochamp"
     if p["kind"] == "maia":
         return f"maia{p['elo']}"
     if p["kind"] == "sf_elo":
@@ -84,4 +91,7 @@ def fastchess_args(p: dict, seed: int) -> list[str]:
         opts = [f"option.{k}={uci(v)}" for k, v in sorted(p.items()) if k != "kind" and v is not None]
         return ["-engine", f"cmd={sys.executable}", f"name={n}",
                 f"args=-m hce.hybrid --seed {seed}", f"dir={ROOT}", *opts, f"tc={NO_CLOCK}"]
+    if p["kind"] == "turing":
+        return ["-engine", f"cmd={sys.executable}", f"name={name(p)}", "args=-m hce.turing",
+                f"dir={ROOT}", f"tc={NO_CLOCK}"]
     raise ValueError(p)

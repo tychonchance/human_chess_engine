@@ -1,7 +1,7 @@
 """Rate one player against the Stockfish anchor ladder until the interval is tight.
 
 Each step plays one chunk against the anchor nearest the current estimate (the
-most informative opponent), then re-rates with Ordo from every PGN of that
+most informative opponent), then re-rates (hce.ratings.fit) from every PGN of that
 player in the run. Stops when the 95% margin is within `target`. Resumable:
 finished chunks are reused.
 """
@@ -9,12 +9,11 @@ finished chunks are reused.
 from __future__ import annotations
 
 import json
-import math
 
 from . import players
 from .config import RAW
 from .matches import MatchSpec, run_match
-from .ratings import ordo
+from .ratings import fit
 
 LOW, HIGH = 1320, 3190
 
@@ -28,12 +27,8 @@ def current(run: str, player: dict) -> dict | None:
     pgns = sorted((RAW / run).glob(f"{name}__vs__*/chunk_*.pgn"))
     if not pgns:
         return None
-    for r in ordo(pgns, simulations=1000):
-        if r["PLAYER"] == name:
-            err = float(r["ERROR"]) if r["ERROR"] not in ("-", "") else math.inf
-            return {"player": name, "rating": float(r["RATING"]), "error95": err,
-                    "games": int(r["PLAYED"]), "score": float(r["(%)"]) / 100}
-    return None
+    est = fit(pgns)[name]
+    return {k: est[k] for k in ("player", "rating", "error95", "games", "score")}
 
 
 def rate(run: str, player: dict, guess: float, target: float, max_games: int = 3000,

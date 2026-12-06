@@ -8,3 +8,4 @@ pytest
 # Maia-3 (AGPL-3.0) is installed as a separate package and only run as a UCI
 # subprocess; this repository never imports or copies its source.
 maia3 @ git+https://github.com/CSSLab/maia3@1e13597c42d4858b7cfd7cfdae01e297263364b2
+zstandard

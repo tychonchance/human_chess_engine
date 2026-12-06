@@ -1,55 +1,163 @@
-"""Ratings from raw PGNs with Ordo, anchored to Stockfish's UCI_Elo levels.
+"""Ratings from raw PGNs, anchored to Stockfish's UCI_Elo levels.
 
 Every Stockfish anchor `sf<elo>` is fixed at its nominal UCI_Elo, which defines
-the rating scale (Stockfish calibrates UCI_Elo to CCRL). Errors are Ordo's 95%
-margins from simulation.
+the scale (Stockfish fits UCI_Elo to CCRL Blitz ratings). Other players' ratings
+are the maximum-likelihood fit of the logistic Elo model, with a draw counted as
+half a point. The 95% margin uses a sandwich (robust) variance clustered by game
+pair: both games of a colour-reversed pair share an opening, so they are not
+independent, and the empirical spread of pair scores also reflects the draw rate.
+
+Ordo (pinned in config/engines.toml) is kept as a cross-check of the point
+estimates; its error simulation hangs on small samples, so it is not used for
+margins.
 """
 
 from __future__ import annotations
 
 import csv
+import math
 import re
 import subprocess
 import tempfile
+from collections import defaultdict
 from pathlib import Path
+
+import numpy as np
 
 from .config import path
 
 ANCHOR = re.compile(r"^sf(\d+)$")
+K = math.log(10) / 400
+
+
+def read_games(pgns: list[Path]) -> list[tuple[str, str, float, tuple[str, str]]]:
+    """(white, black, white points, pair id) for each finished game."""
+    games = []
+    for p in pgns:
+        head = {}
+        for line in p.read_text().splitlines():
+            if line.startswith("[") and " " in line:
+                key = line[1:].split(" ", 1)[0]
+                head[key] = line.split('"')[1] if '"' in line else ""
+                if key == "Result":
+                    pts = {"1-0": 1.0, "0-1": 0.0, "1/2-1/2": 0.5}.get(head["Result"])
+                    if pts is not None:
+                        games.append((head["White"], head["Black"], pts, (str(p), head.get("Round", ""))))
+                    head = {}
+    return games
 
 
 def score_table(pgns: list[Path]) -> dict[tuple[str, str], list[float]]:
-    """(white, black) -> [white points, games]. Cheap summary without Ordo."""
+    """(white, black) -> [white points, games]."""
     table: dict[tuple[str, str], list[float]] = {}
-    for p in pgns:
-        white = black = None
-        for line in p.read_text().splitlines():
-            if line.startswith("[White "):
-                white = line.split('"')[1]
-            elif line.startswith("[Black "):
-                black = line.split('"')[1]
-            elif line.startswith("[Result "):
-                res = line.split('"')[1]
-                pts = {"1-0": 1.0, "0-1": 0.0, "1/2-1/2": 0.5}.get(res)
-                if pts is not None:
-                    t = table.setdefault((white, black), [0.0, 0])
-                    t[0] += pts
-                    t[1] += 1
+    for w, b, pts, _ in read_games(pgns):
+        t = table.setdefault((w, b), [0.0, 0])
+        t[0] += pts
+        t[1] += 1
     return table
 
 
-def ordo(pgns: list[Path], simulations: int = 1000, extra_anchors: dict[str, float] | None = None) -> list[dict]:
+def fit(pgns: list[Path], anchors: dict[str, float] | None = None, iters: int = 100) -> dict[str, dict]:
+    """Maximum-likelihood ratings with clustered 95% margins.
+
+    Anchors default to every `sf<elo>` player at its nominal rating. Players with
+    all wins or all losses are clamped at 800 points beyond their opponents.
+    """
+    games = read_games(pgns)
+    names = sorted({g[0] for g in games} | {g[1] for g in games})
+    if anchors is None:
+        anchors = {n: float(ANCHOR.match(n).group(1)) for n in names if ANCHOR.match(n)}
+    if not anchors:
+        raise ValueError("no anchors among players")
+    free = [n for n in names if n not in anchors]
+    idx = {n: i for i, n in enumerate(free)}
+    r = {n: anchors.get(n, float(np.mean(list(anchors.values())))) for n in names}
+
+    w = np.array([idx.get(g[0], -1) for g in games])
+    b = np.array([idx.get(g[1], -1) for g in games])
+    s = np.array([g[2] for g in games])
+    pair_ids = {pid: i for i, pid in enumerate(sorted({g[3] for g in games}))}
+    pair = np.array([pair_ids[g[3]] for g in games])
+    n = len(free)
+
+    def ratings_vec():
+        return np.array([r[g[0]] for g in games]), np.array([r[g[1]] for g in games])
+
+    for _ in range(iters):  # Newton-Raphson on the free ratings
+        rw, rb = ratings_vec()
+        e = 1 / (1 + np.exp(-K * (rw - rb)))
+        grad = np.zeros(n)
+        hess = np.zeros((n, n))
+        for side, sign in ((w, 1), (b, -1)):
+            m = side >= 0
+            np.add.at(grad, side[m], sign * K * (s[m] - e[m]))
+        v = K * K * e * (1 - e)
+        for i, j in ((w, w), (b, b)):
+            m = (i >= 0) & (j >= 0)
+            np.add.at(hess, (i[m], j[m]), -v[m])
+        m = (w >= 0) & (b >= 0)
+        np.add.at(hess, (w[m], b[m]), v[m])
+        np.add.at(hess, (b[m], w[m]), v[m])
+        hess -= 1e-9 * np.eye(n)
+        step = np.linalg.solve(hess, -grad)
+        step = np.clip(step, -200, 200)
+        for name, i in idx.items():
+            r[name] += step[i]
+        if np.max(np.abs(step)) < 1e-4:
+            break
+
+    # Clamp players with perfect or zero scores, whose MLE diverges.
+    for name in free:
+        pts = sum(g[2] if g[0] == name else 1 - g[2] for g in games if name in g[:2])
+        cnt = sum(1 for g in games if name in g[:2])
+        opp = [r[g[1]] if g[0] == name else r[g[0]] for g in games if name in g[:2]]
+        if pts in (0, cnt):
+            r[name] = float(np.mean(opp)) + (800 if pts == cnt else -800)
+
+    # Sandwich variance, clustered by pair.
+    rw, rb = ratings_vec()
+    e = 1 / (1 + np.exp(-K * (rw - rb)))
+    scores = np.zeros((len(pair_ids), n))
+    for side, sign in ((w, 1), (b, -1)):
+        m = side >= 0
+        np.add.at(scores, (pair[m], side[m]), sign * K * (s[m] - e[m]))
+    meat = scores.T @ scores
+    v = K * K * e * (1 - e)
+    info = np.zeros((n, n))
+    for i, j in ((w, w), (b, b)):
+        m = (i >= 0) & (j >= 0)
+        np.add.at(info, (i[m], j[m]), v[m])
+    m = (w >= 0) & (b >= 0)
+    np.add.at(info, (w[m], b[m]), -v[m])
+    np.add.at(info, (b[m], w[m]), -v[m])
+    try:
+        inv = np.linalg.inv(info)
+        cov = inv @ meat @ inv
+    except np.linalg.LinAlgError:
+        cov = np.full((n, n), np.inf)
+
+    out = {}
+    for name in names:
+        played = [g for g in games if name in g[:2]]
+        pts = sum(g[2] if g[0] == name else 1 - g[2] for g in played)
+        se = 0.0 if name in anchors else float(math.sqrt(max(cov[idx[name], idx[name]], 0)))
+        if name in idx and pts in (0, len(played)):
+            se = math.inf
+        out[name] = {"player": name, "rating": float(r[name]), "error95": 1.96 * se,
+                     "games": len(played), "score": pts / len(played) if played else float("nan"),
+                     "anchor": name in anchors}
+    return out
+
+
+def ordo_points(pgns: list[Path]) -> dict[str, float]:
+    """Ordo's point estimates (no simulation), for cross-checking `fit`."""
+    games = read_games(pgns)
+    names = {g[0] for g in games} | {g[1] for g in games}
+    anchors = {n: float(ANCHOR.match(n).group(1)) for n in names if ANCHOR.match(n)}
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         combined = tmp / "all.pgn"
-        with combined.open("w") as f:
-            for p in pgns:
-                f.write(p.read_text().rstrip() + "\n\n")
-        names = {k[0] for k in score_table(pgns)} | {k[1] for k in score_table(pgns)}
-        anchors = {n: float(ANCHOR.match(n).group(1)) for n in names if ANCHOR.match(n)}
-        anchors.update(extra_anchors or {})
-        if not anchors:
-            raise ValueError("no anchors among players")
+        combined.write_text("\n\n".join(p.read_text().rstrip() for p in pgns) + "\n")
         if len(anchors) == 1:
             (name, rating), = anchors.items()
             anchor_args = ["-a", str(rating), "-A", name]
@@ -57,14 +165,9 @@ def ordo(pgns: list[Path], simulations: int = 1000, extra_anchors: dict[str, flo
             (tmp / "anchors.csv").write_text("".join(f'"{n}",{r}\n' for n, r in anchors.items()))
             anchor_args = ["-m", str(tmp / "anchors.csv")]
         out = tmp / "ratings.csv"
-        # Games come in colour-reversed pairs, so White's advantage is fixed at 0
-        # rather than fitted; fitting it is unstable on small samples.
-        subprocess.run([str(path("ordo")), "-p", str(combined), *anchor_args, "-w", "0", "-D",
-                        "-s", str(simulations), "-c", str(out)],
-                       check=True, capture_output=True, text=True)
-        rows = []
+        subprocess.run([str(path("ordo")), "-p", str(combined), *anchor_args, "-w", "0",
+                        "-c", str(out)], check=True, capture_output=True, text=True, timeout=120)
         with out.open() as f:
-            for r in csv.DictReader(f, skipinitialspace=True):
-                r = {k.strip().strip('"'): v.strip().strip('"') for k, v in r.items()}
-                rows.append(r)
-        return rows
+            return {row["PLAYER"].strip().strip('"'): float(row["RATING"])
+                    for row in (dict((k.strip().strip('"'), v) for k, v in r.items())
+                                for r in csv.DictReader(f, skipinitialspace=True))}

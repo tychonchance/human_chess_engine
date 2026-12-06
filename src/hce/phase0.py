@@ -2,6 +2,7 @@
 
     python -m hce.phase0 run        # play everything not yet finished (resumable)
     python -m hce.phase0 report     # ratings table from the raw PGNs
+    python -m hce.phase0 turing     # Turing's paper machine as a historical anchor
 
 All games live under results/raw/phase0/. Run overnight under caffeinate.
 """
@@ -76,11 +77,29 @@ def report() -> None:
         print(f"{r['player']:42} {r['rating']:7.0f} {r['error95']:5.0f} {r['games']:6d} {gain:>6} {crit:>6} {chg:>5}")
 
 
+def turing(pairs: int = 50, concurrency: int = 2) -> None:
+    """Step 6: Turing's paper machine, rated through Maia-3 at 1100 as a bridge,
+    because it is likely below Stockfish's lowest anchor (1320)."""
+    from .matches import MatchSpec, run_match
+    from .ratings import fit
+
+    t, m1100, sf = players.turing(), players.maia(1100), players.stockfish_elo(1320)
+    pgns = []
+    for a, b in ((t, sf), (t, m1100), (m1100, sf)):
+        pgns += run_match(MatchSpec(run=RUN + "-turing", a=a, b=b, pairs=pairs,
+                                    pairs_per_chunk=10, concurrency=concurrency))
+    for r in fit(pgns).values():
+        print(r)
+
+
 def main() -> None:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "report"
     if cmd == "run":
         for p, guess, target in jobs():
             rate(RUN, p, guess, target)
+    elif cmd == "turing":
+        turing()
+        return
     report()
 
 
