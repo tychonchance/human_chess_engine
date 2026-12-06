@@ -221,3 +221,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Human Chess Engine: large or generated artefacts stay out of git
+data/
+models/
+engines/
+results/raw/
+*.pgn
+*.pgn.gz
+*.pgn.zst
+*.zst
+*.pb.gz
+*.pt
+*.npy
+*.npz
