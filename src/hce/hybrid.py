@@ -48,8 +48,11 @@ class MaiaClient:
 
     def __init__(self, elo: int, seed: int):
         cmd = players.maia_command(players.maia(elo), seed)
+        # One thread per model: many games run side by side, and torch's default
+        # of one thread per core oversubscribes the machine.
+        env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL, text=True, bufsize=1)
+                                  stderr=subprocess.DEVNULL, text=True, bufsize=1, env=env)
         self._send("uci")
         self._wait("uciok")
         self._send("setoption name MultiPV value 5")
