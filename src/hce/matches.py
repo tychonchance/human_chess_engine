@@ -69,6 +69,7 @@ def run_match(m: MatchSpec, verbose: bool = True) -> list[Path]:
         part.unlink(missing_ok=True)
         t0 = time.time()
         log = m.dir / f"chunk_{i:04d}.log"
+        env["HCE_MOVELOG_DIR"] = str(m.dir)
         with log.open("w") as f:
             subprocess.run(_chunk_cmd(m, i, part), cwd=m.dir, env=env, stdout=f,
                            stderr=subprocess.STDOUT, check=True)

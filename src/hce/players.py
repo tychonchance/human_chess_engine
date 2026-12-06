@@ -67,7 +67,9 @@ def fastchess_args(p: dict, seed: int) -> list[str]:
                 "option.UCI_LimitStrength=true", f"option.UCI_Elo={p['elo']}",
                 "option.Threads=1", "option.Hash=16", f"tc={ANCHOR_TC}"]
     if p["kind"] == "hybrid":
-        opts = [f"option.{k}={v}" for k, v in sorted(p.items()) if k != "kind" and v is not None]
+        def uci(v):
+            return str(v).lower() if isinstance(v, bool) else str(v)
+        opts = [f"option.{k}={uci(v)}" for k, v in sorted(p.items()) if k != "kind" and v is not None]
         return ["-engine", f"cmd={sys.executable}", f"name={n}",
                 f"args=-m hce.hybrid --seed {seed}", f"dir={ROOT}", *opts, f"tc={NO_CLOCK}"]
     raise ValueError(p)

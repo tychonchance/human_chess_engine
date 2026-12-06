@@ -1,0 +1,88 @@
+"""Phase 0 rating jobs: the intuition model alone, then the perfect-judge ceilings.
+
+    python -m hce.phase0 run        # play everything not yet finished (resumable)
+    python -m hce.phase0 report     # ratings table from the raw PGNs
+
+All games live under results/raw/phase0/. Run overnight under caffeinate.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+
+from . import players
+from .config import RAW
+from .rate import current, rate
+
+RUN = "phase0"
+ELOS = (1500, 2200, 2600)
+# Thresholds in expected score (0-1). maiavalue's is set so it fires on about
+# 60% of moves at 1500 (Deutsch's 24 of 40); see docs/phase0.md.
+ORACLE_T = 0.02
+MAIAVALUE_T = 0.025
+
+GUESS_ALONE = {1500: 1450, 2200: 2000, 2600: 2300}
+GUESS_CEIL = {1500: 2300, 2200: 2800, 2600: 3000}
+
+
+def jobs() -> list[tuple[dict, float, float]]:
+    """(player, starting guess, target 95% margin), in priority order."""
+    out = [(players.maia(e), GUESS_ALONE[e], 20) for e in ELOS]
+    for k in (3, 2):
+        out += [(players.hybrid(elo=e, k=k, trigger="every"), GUESS_CEIL[e], 30) for e in ELOS]
+    for k in (3, 2):
+        out += [(players.hybrid(elo=e, k=k, trigger="every", forcing=True), GUESS_CEIL[e], 30) for e in ELOS]
+    for e in ELOS:
+        out += [
+            (players.hybrid(elo=e, k=3, trigger="oracle", threshold=ORACLE_T), GUESS_CEIL[e], 30),
+            (players.hybrid(elo=e, k=3, trigger="rule"), GUESS_CEIL[e], 30),
+            (players.hybrid(elo=e, k=3, trigger="maiavalue", threshold=MAIAVALUE_T), GUESS_CEIL[e], 30),
+        ]
+    return out
+
+
+def move_stats(name: str) -> dict:
+    """Share of moves judged critical, and of moves the judge changed, from move logs."""
+    n = crit = changed = 0
+    for f in (RAW / RUN).glob(f"{name}__vs__*/moves_*.jsonl"):
+        for line in f.open():
+            r = json.loads(line)
+            n += 1
+            crit += r["critical"]
+            changed += r["changed"]
+    return {"moves": n, "critical": crit / n if n else None, "changed": changed / n if n else None}
+
+
+def report() -> None:
+    rows = []
+    for p, _, target in jobs():
+        est = current(RUN, p)
+        if not est:
+            continue
+        row = {**est, "target": target}
+        if p["kind"] == "hybrid":
+            row.update(move_stats(players.name(p)))
+        rows.append(row)
+    base = {r["player"]: r["rating"] for r in rows if r["player"].startswith("maia")}
+    print(f"{'player':42} {'rating':>7} {'±95%':>5} {'games':>6} {'gain':>6} {'crit%':>6} {'chg%':>5}")
+    for r in rows:
+        gain = ""
+        if r["player"].startswith("hyb-"):
+            b = base.get(r["player"].split("-")[1])
+            gain = f"{r['rating'] - b:+.0f}" if b else ""
+        crit = f"{100 * r['critical']:.0f}" if r.get("critical") is not None else ""
+        chg = f"{100 * r['changed']:.0f}" if r.get("changed") is not None else ""
+        print(f"{r['player']:42} {r['rating']:7.0f} {r['error95']:5.0f} {r['games']:6d} {gain:>6} {crit:>6} {chg:>5}")
+
+
+def main() -> None:
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "report"
+    if cmd == "run":
+        for p, guess, target in jobs():
+            rate(RUN, p, guess, target)
+    report()
+
+
+if __name__ == "__main__":
+    main()
