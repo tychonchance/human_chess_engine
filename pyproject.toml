@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hce"
+version = "0.0.1"
+description = "Human chess engine research code"
+requires-python = ">=3.12,<3.13"
+license = { file = "LICENSE" }
+# Exact versions are pinned in requirements.lock; setup.sh installs from it.
+dependencies = ["chess", "numpy", "scipy", "pandas", "torch", "huggingface_hub"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

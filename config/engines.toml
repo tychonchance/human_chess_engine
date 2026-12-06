@@ -1,0 +1,38 @@
+# Pinned third-party programs. scripts/setup.sh downloads each one into engines/
+# (git-ignored) and checks its SHA-256. Change a pin only on purpose: results
+# record the hash of this file.
+
+[stockfish]
+version = "sf_19"
+url = "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-macos-universal.tar.gz"
+sha256 = "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77"
+binary = "engines/stockfish/stockfish-macos-universal"
+
+[fastchess]
+version = "v1.8.3-alpha"
+url = "https://github.com/Disservin/fastchess/releases/download/v1.8.3-alpha/fastchess-mac-arm64.tar"
+sha256 = "f7a812354d5c5944c0c8070c6fc492077589f98560412a977bb077cee4f441d8"
+binary = "engines/fastchess-mac-arm64/fastchess"
+
+[ordo]
+# No macOS release; built from source. NSPINLOCKS replaces pthread spinlocks,
+# which macOS lacks.
+version = "17eec774f2e4b9fdd2b1b38739f55ea221fb851a"
+url = "https://github.com/michiguel/Ordo/archive/17eec774f2e4b9fdd2b1b38739f55ea221fb851a.tar.gz"
+sha256 = "eae9aa565cc9c555f5f7cc90f3871563011ee24dede1e3333401e8e3494fbb32"
+binary = "engines/ordo/ordo"
+
+[book]
+# Balanced 16-ply openings with full move history, so Maia-3 sees real history.
+name = "8moves_v3.pgn"
+url = "https://raw.githubusercontent.com/official-stockfish/books/37751b08db745aa02babfa74056dd1168b9da803/8moves_v3.pgn.zip"
+sha256 = "7e1e9dd118b4bb97d8a8b5b8a790c86e21f8509d59a27d2883767d94477be02e"
+file = "engines/books/8moves_v3.pgn"
+
+[maia3]
+# Installed into .venv by setup.sh from this commit; weights from Hugging Face.
+commit = "1e13597c42d4858b7cfd7cfdae01e297263364b2"
+model = "maia3-79m"
+# Published defaults: sampling at temperature 1.0, no top-p. Not tuned.
+temperature = 1.0
+device = "cpu"

@@ -41,7 +41,7 @@ Phase gates are Tycho's decisions. At each gate, present the evidence and stop; 
 ## Environment
 
 - **Machine:** Tycho's MacBook Air (M2, 16 GB). It is fanless, so long all-core runs throttle. Make long jobs resumable (append results per game, skip finished work on restart) and run them overnight.
-- **Stack:** Python 3.12, python-chess, PyTorch (MPS where it helps), NumPy. A pinned Stockfish release, Maia-3 through its UCI engine, fastchess or cutechess-cli for matches, Ordo for ratings. Add a compiled hot loop (Numba or Rust) only if match throughput falls short.
+- **Stack:** Python 3.12 in a virtual environment at `.venv` (built by `scripts/setup.sh` with uv from the pinned `requirements.lock`; never install into the system Python), python-chess, PyTorch (MPS where it helps), NumPy. A pinned Stockfish release, Maia-3 through its UCI engine, fastchess or cutechess-cli for matches, Ordo for ratings. Add a compiled hot loop (Numba or Rust) only if match throughput falls short.
 - **Cloud:** allowed after Phase 5, or earlier if training time becomes a barrier. Discuss with Tycho first; the likely first use is the Phase 3 data-scaling runs.
 
 ## Data

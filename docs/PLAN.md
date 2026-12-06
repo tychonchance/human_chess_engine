@@ -121,7 +121,7 @@ Phase 0 measures how much any algorithm could add to a 1500 player who proposes 
 
 **Work**
 
-1. Set up the environment: Python 3.12, python-chess, PyTorch on Apple's MPS backend, NumPy, a pinned Stockfish release, the Maia-3 UCI engine, cutechess-cli or fastchess, and Ordo.
+1. Set up the environment in a Python virtual environment (`.venv`, built by `scripts/setup.sh` from pinned versions): Python 3.12, python-chess, PyTorch on Apple's MPS backend, NumPy, a pinned Stockfish release, the Maia-3 UCI engine, cutechess-cli or fastchess, and Ordo.
 2. Rate the intuition model as published, playing alone at the 1500, 2200 and 2600 settings.
 3. Measure candidate recall on positions from Lichess games near each rating: how often the best move, or one within 30 centipawns of it, is among the model's top 1, 2, 3 and 5 moves, with and without forcing moves added.
 4. Run ceiling matches in which deep Stockfish chooses perfectly among the model's top 2 or 3 candidates:
