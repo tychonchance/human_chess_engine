@@ -18,10 +18,12 @@ from .rate import current, rate
 
 RUN = "phase0"
 ELOS = (1500, 2200, 2600)
-# Thresholds in expected score (0-1). maiavalue's is set so it fires on about
-# 60% of moves at 1500 (Deutsch's 24 of 40); see docs/phase0.md.
+# The oracle's threshold is in expected score (0-1). The policy trigger fires when
+# the intuition model's top move has probability below POLICY_T; 0.63 makes it
+# fire on 60% of moves at 1500 (Deutsch's 24 of 40), measured on 300 Lichess
+# positions per rating outside the recall set (2200: 51%, 2600: 52%).
 ORACLE_T = 0.02
-MAIAVALUE_T = 0.025
+POLICY_T = 0.63
 
 GUESS_ALONE = {1500: 1450, 2200: 2000, 2600: 2300}
 GUESS_CEIL = {1500: 2300, 2200: 2800, 2600: 3000}
@@ -38,7 +40,7 @@ def jobs() -> list[tuple[dict, float, float]]:
         out += [
             (players.hybrid(elo=e, k=3, trigger="oracle", threshold=ORACLE_T), GUESS_CEIL[e], 30),
             (players.hybrid(elo=e, k=3, trigger="rule"), GUESS_CEIL[e], 30),
-            (players.hybrid(elo=e, k=3, trigger="maiavalue", threshold=MAIAVALUE_T), GUESS_CEIL[e], 30),
+            (players.hybrid(elo=e, k=3, trigger="policy", threshold=POLICY_T), GUESS_CEIL[e], 30),
         ]
     return out
 

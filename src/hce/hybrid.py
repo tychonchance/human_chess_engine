@@ -1,7 +1,8 @@
 """The hybrid player as a UCI engine, here with a perfect judge (Phase 0 ceiling).
 
-On each move the intuition model (Maia-3, run as its own UCI program) gives its
-candidates in policy order and the move it would play. A critical-move trigger
+On each move the intuition model (Maia-3, run as its own UCI program through the
+AGPL wrapper in agpl/maia_policy) gives its candidates in policy order, with
+their probabilities and value-head scores, and the move it would play. A critical-move trigger
 decides whether to calculate. On a routine move the intuition model's own move is
 played. On a critical move a deep Stockfish chooses the best of the top-k
 candidates (plus forcing moves if enabled).
@@ -11,12 +12,11 @@ Triggers:
   oracle     critical when the judge's best candidate beats the intuition move by
              more than `threshold` in expected score (0-1). Knows the answer, so
              it is a ceiling for triggers, not something a human can do.
-  rule       a board rule from the manual: in check, or a capture or check is
-             available, or two or more enemy pieces attack the king zone.
-  maiavalue  the model's own sense: critical when Maia-3's value head spreads its
-             top-k candidates by more than `threshold` in expected score. A proxy
-             for the human's sense of difficulty (see Gate 0 notes on why not the
-             policy entropy).
+  rule       a board rule from the manual (see rule_trigger), charged every move.
+  policy     the human's own sense of difficulty, at no cost: critical when the
+             intuition model's most likely move has probability below `threshold`.
+  maiavalue  an alternative sense: critical when Maia-3's value head spreads its
+             top-k candidates by more than `threshold` in expected score.
 
 Each decision is appended as JSON to $HCE_MOVELOG_DIR/moves_<pid>.jsonl.
 """
@@ -29,12 +29,13 @@ import os
 import subprocess
 import sys
 import time
+from typing import NamedTuple
 
 import chess
 import chess.engine
 
 from . import players
-from .config import engines_cfg, path
+from .config import ROOT, path
 
 OPTIONS = {  # name: (type, default)
     "elo": ("spin", 1500), "k": ("spin", 3), "trigger": ("string", "every"),
@@ -43,11 +44,20 @@ OPTIONS = {  # name: (type, default)
 }
 
 
+class Candidate(NamedTuple):
+    move: str      # UCI
+    value: float   # Maia-3 value head: expected score for the mover after the move
+    policy: float  # probability of the move under the intuition model
+
+
+POLICY_WRAPPER = ROOT / "agpl" / "maia_policy" / "maia_policy_uci.py"
+
+
 class MaiaClient:
-    """Minimal UCI client that keeps Maia-3's MultiPV lines and sampled move."""
+    """Minimal UCI client for the Maia-3 policy wrapper (a separate AGPL program)."""
 
     def __init__(self, elo: int, seed: int):
-        cmd = players.maia_command(players.maia(elo), seed)
+        cmd = [sys.executable, str(POLICY_WRAPPER), *players.maia_command(players.maia(elo), seed)[1:]]
         # One thread per model: many games run side by side, and torch's default
         # of one thread per core oversubscribes the machine.
         env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
@@ -71,17 +81,21 @@ class MaiaClient:
                 return lines
         raise RuntimeError("Maia-3 exited")
 
-    def query(self, position_line: str) -> tuple[str, list[tuple[str, float]]]:
-        """Returns (sampled move, [(move, expected score for the mover)] in policy order)."""
+    def query(self, position_line: str) -> tuple[str, list[Candidate]]:
+        """Returns (sampled move, candidates in policy order)."""
         self._send(position_line)
         self._send("go nodes 1")
         lines = self._wait("bestmove")
-        cands = []
+        values, policy = {}, {}
         for line in lines:
-            if line.startswith("info") and " multipv " in line:
+            if line.startswith("info string policy"):
+                t = line.split()[3:]
+                policy = {t[i]: float(t[i + 1]) for i in range(0, len(t), 2)}
+            elif line.startswith("info") and " multipv " in line:
                 t = line.split()
                 w, d, l = (int(x) for x in t[t.index("wdl") + 1:t.index("wdl") + 4])
-                cands.append((t[t.index("pv") + 1], (w + 0.5 * d) / 1000))
+                values[t[t.index("pv") + 1]] = (w + 0.5 * d) / 1000
+        cands = [Candidate(m, values.get(m, 0.5), p) for m, p in policy.items()]
         return lines[-1].split()[1], cands
 
     def close(self) -> None:
@@ -179,7 +193,7 @@ class Hybrid:
         sampled_uci, cands = self.maia.query(self.position_line)
         sampled = chess.Move.from_uci(sampled_uci)
         k = int(self.opts["k"])
-        top = [chess.Move.from_uci(m) for m, _ in cands[:k]]
+        top = [chess.Move.from_uci(c.move) for c in cands[:k]]
         pool = list(dict.fromkeys(top))
         n_forcing = 0
         if self.opts["forcing"] == "true":
@@ -193,8 +207,10 @@ class Hybrid:
             critical = True
         elif trigger == "rule":
             critical = rule_trigger(self.board)
+        elif trigger == "policy":
+            critical = cands[0].policy < threshold
         elif trigger == "maiavalue":
-            vals = [v for _, v in cands[:k]]
+            vals = [c.value for c in cands[:k]]
             critical = len(vals) > 1 and max(vals) - min(vals) > threshold
         elif trigger == "oracle":
             scores = self.judge_scores(list(dict.fromkeys(pool + [sampled])))
@@ -211,7 +227,8 @@ class Hybrid:
             self.log.write(json.dumps({
                 "fen": self.board.fen(), "ply": self.board.ply(), "trigger": trigger,
                 "critical": critical, "sampled": sampled_uci, "top": [m.uci() for m in top],
-                "maia_values": [round(v, 3) for _, v in cands[:k]],
+                "maia_values": [round(c.value, 3) for c in cands[:k]],
+                "maia_policy": [round(c.policy, 4) for c in cands[:k]],
                 "n_forcing": n_forcing, "played": move.uci(), "changed": move != sampled,
                 "secs": round(time.time() - t0, 3)}) + "\n")
             self.log.flush()

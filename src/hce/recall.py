@@ -119,7 +119,7 @@ def _label_shard(args) -> int:
             board = chess.Board(row["fen"])
             pos = "position startpos moves " + " ".join(row["history"])
             sampled, cands = maia.query(pos)
-            top = [m for m, _ in cands]
+            top = [c.move for c in cands]
             best = sf.analyse(board, lim)
             forcing = [m.uci() for m in forcing_moves(board)]
             pool = list(dict.fromkeys(top + forcing + [row["played"], best["pv"][0].uci()]))
@@ -127,7 +127,7 @@ def _label_shard(args) -> int:
                                root_moves=[chess.Move.from_uci(m) for m in pool])
             scores = {i["pv"][0].uci(): _cp(i["score"], board.turn) for i in infos if i.get("pv")}
             f.write(json.dumps({"game": row["game"], "rating": rating, "ply": row["ply"],
-                                "maia_top": top, "maia_sampled": sampled, "forcing": forcing,
+                                "maia_top": top, "maia_policy": [c.policy for c in cands], "maia_sampled": sampled, "forcing": forcing,
                                 "played": row["played"], "sf_best": best["pv"][0].uci(),
                                 "sf_best_cp": _cp(best["score"], board.turn), "scores": scores}) + "\n")
             f.flush()

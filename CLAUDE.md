@@ -58,7 +58,7 @@ Phase gates are Tycho's decisions. At each gate, present the evidence and stop; 
 
 ## Licensing
 
-This repository is MIT-licensed. Stockfish (GPL-3.0) and Maia-3 (AGPL-3.0) are run as separate programs over UCI. Do not copy or modify their source in this repository.
+This repository is MIT-licensed. Stockfish (GPL-3.0) and Maia-3 (AGPL-3.0) are run as separate programs over UCI. Do not copy or modify their source in this repository. The one exception is `agpl/`: code there imports Maia-3, is licensed AGPL-3.0, and is still used by the MIT code only as a separate program over UCI (agreed by Tycho, 6 December 2026). Keep MIT code from importing anything in `agpl/`.
 
 ## Working conventions
 
