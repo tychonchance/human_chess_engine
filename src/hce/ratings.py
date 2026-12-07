@@ -31,19 +31,24 @@ K = math.log(10) / 400
 
 
 def read_games(pgns: list[Path]) -> list[tuple[str, str, float, tuple[str, str]]]:
-    """(white, black, white points, pair id) for each finished game."""
+    """(white, black, white points, pair id) for each finished game.
+
+    Time forfeits are dropped: no player's strength depends on the clock, so a
+    forfeit only means an engine hung (see players.NO_CLOCK).
+    """
     games = []
     for p in pgns:
-        head = {}
+        heads, head = [], None
         for line in p.read_text().splitlines():
-            if line.startswith("[") and " " in line:
-                key = line[1:].split(" ", 1)[0]
-                head[key] = line.split('"')[1] if '"' in line else ""
-                if key == "Result":
-                    pts = {"1-0": 1.0, "0-1": 0.0, "1/2-1/2": 0.5}.get(head["Result"])
-                    if pts is not None:
-                        games.append((head["White"], head["Black"], pts, (str(p), head.get("Round", ""))))
-                    head = {}
+            if line.startswith("[Event "):
+                head = {}
+                heads.append(head)
+            if head is not None and line.startswith("[") and '"' in line:
+                head[line[1:].split(" ", 1)[0]] = line.split('"')[1]
+        for h in heads:
+            pts = {"1-0": 1.0, "0-1": 0.0, "1/2-1/2": 0.5}.get(h.get("Result"))
+            if pts is not None and h.get("Termination") != "time forfeit":
+                games.append((h["White"], h["Black"], pts, (str(p), h.get("Round", ""))))
     return games
 
 

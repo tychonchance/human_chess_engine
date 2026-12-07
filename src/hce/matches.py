@@ -77,7 +77,8 @@ def run_match(m: MatchSpec, verbose: bool = True) -> list[Path]:
         if games != 2 * m.pairs_per_chunk:
             raise RuntimeError(f"{part}: expected {2 * m.pairs_per_chunk} games, got {games}; see {log}")
         part.rename(out)
-        row = {"pair": m.dir.name, "chunk": i, "games": games, "seconds": round(time.time() - t0, 1),
+        forfeits = part.read_text().count('[Termination "time forfeit"]')
+        row = {"pair": m.dir.name, "chunk": i, "games": games, "time_forfeits": forfeits, "seconds": round(time.time() - t0, 1),
                **provenance(m.spec(), m.seed)}
         with (RAW / m.run / "ledger.jsonl").open("a") as f:
             f.write(json.dumps(row) + "\n")

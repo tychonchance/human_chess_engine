@@ -10,9 +10,11 @@ import sys
 
 from .config import ROOT, VENV_BIN, engines_cfg, path
 
-# Clock for engines that ignore time (Maia-3, the hybrid player): long enough
-# that they never lose on time.
-NO_CLOCK = "36000+0"
+# Safety clock. No player's strength depends on time: Maia-3 and the hybrid
+# player ignore the clock, and anchors are depth-limited. The clock only ends a
+# game whose engine hangs (one Stockfish anchor once searched for hours), which
+# then shows up as a time forfeit in the ledger instead of stalling the run.
+NO_CLOCK = "3600+30"
 
 
 def anchor_depth(elo: int) -> int:
