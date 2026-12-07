@@ -15,6 +15,12 @@ from .config import ROOT, VENV_BIN, engines_cfg, path
 # game whose engine hangs (one Stockfish anchor once searched for hours), which
 # then shows up as a time forfeit in the ledger instead of stalling the run.
 NO_CLOCK = "3600+30"
+# Anchors get a tighter safety clock so a hang forfeits well inside the
+# supervisor's 45-minute stall limit. Their depth-limited searches take under a
+# second, far below the ~8 s per move this allows, so it never limits strength.
+# (Stockfish 19 at UCI_Elo 3100 has hung twice, both times as White in game 4
+# of a chunk, searching for hours at 100% CPU.)
+ANCHOR_CLOCK = "300+3"
 
 
 def anchor_depth(elo: int) -> int:
@@ -85,7 +91,7 @@ def fastchess_args(p: dict, seed: int) -> list[str]:
     if p["kind"] == "sf_elo":
         return ["-engine", f"cmd={path('stockfish')}", f"name={n}",
                 "option.UCI_LimitStrength=true", f"option.UCI_Elo={p['elo']}",
-                "option.Threads=1", "option.Hash=16", f"tc={NO_CLOCK}",
+                "option.Threads=1", "option.Hash=16", f"tc={ANCHOR_CLOCK}",
                 f"depth={anchor_depth(p['elo'])}"]
     if p["kind"] == "hybrid":
         def uci(v):
