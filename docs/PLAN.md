@@ -139,7 +139,7 @@ Phase 0 measures how much any algorithm could add to a 1500 player who proposes 
 - [x] Candidate-recall tables cover at least 10,000 positions per rating for k = 1, 2, 3 and 5.
 - [x] Every configuration in step 4 has a ceiling rating within ±30 Elo.
 - [x] A table gives the affordable tree size per critical move at each time budget.
-- [ ] **Gate 0** is recorded (evidence in [phase0-results.md](phase0-results.md); awaiting Tycho's decision): the ceiling at k = 2 and 3 for each rating, compared with 2900; whether the bigger gain lies in better judging or in better candidates (a forcing-move checklist, a stronger player); and the time budget per game that later phases target.
+- [x] **Gate 0** is recorded (evidence in [phase0-results.md](phase0-results.md); approved by Tycho on 9 December 2026, with a 5-hour-per-game budget): the ceiling at k = 2 and 3 for each rating, compared with 2900; whether the bigger gain lies in better judging or in better candidates (a forcing-move checklist, a stronger player); and the time budget per game that later phases target.
 
 ## Phase 1 — Shared engine, data pipeline and benchmarks
 
