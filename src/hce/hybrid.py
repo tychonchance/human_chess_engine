@@ -7,16 +7,10 @@ decides whether to calculate. On a routine move the intuition model's own move i
 played. On a critical move a deep Stockfish chooses the best of the top-k
 candidates (plus forcing moves if enabled).
 
-Triggers:
-  every      every move is critical: the absolute ceiling.
-  oracle     critical when the judge's best candidate beats the intuition move by
-             more than `threshold` in expected score (0-1). Knows the answer, so
-             it is a ceiling for triggers, not something a human can do.
-  rule       a board rule from the manual (see rule_trigger), charged every move.
-  policy     the human's own sense of difficulty, at no cost: critical when the
-             intuition model's most likely move has probability below `threshold`.
-  maiavalue  an alternative sense: critical when Maia-3's value head spreads its
-             top-k candidates by more than `threshold` in expected score.
+The trigger is chosen by the `trigger` and `threshold` options; see
+src/hce/triggers.py for the choices. With `record_labels` the judge also scores
+every move, logging the gap between its best candidate and the intuition move as
+a training label for triggers.
 
 Each decision is appended as JSON to $HCE_MOVELOG_DIR/moves_<pid>.jsonl.
 """
@@ -36,11 +30,12 @@ import chess.engine
 
 from . import players
 from .config import ROOT, path
+from .triggers import Context, make_trigger, rule_trigger  # noqa: F401 (rule_trigger re-exported)
 
 OPTIONS = {  # name: (type, default)
     "elo": ("spin", 1500), "k": ("spin", 3), "trigger": ("string", "every"),
     "threshold": ("string", "0.05"), "forcing": ("check", "false"),
-    "judge_nodes": ("spin", 1_000_000),
+    "judge_nodes": ("spin", 1_000_000), "record_labels": ("check", "false"),
 }
 
 
@@ -112,53 +107,6 @@ def forcing_moves(board: chess.Board) -> list[chess.Move]:
             if board.is_capture(m) or board.gives_check(m) or m.promotion]
 
 
-VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
-
-
-def _under_threat(board: chess.Board, sq: int) -> bool:
-    """Piece on sq is attacked by a cheaper piece, or attacked and undefended."""
-    piece = board.piece_at(sq)
-    attackers = board.attackers(not piece.color, sq)
-    if not attackers:
-        return False
-    if not board.attackers(piece.color, sq):
-        return True
-    return min(VALUE[board.piece_type_at(a)] for a in attackers) < VALUE[piece.piece_type]
-
-
-def rule_trigger(board: chess.Board) -> bool:
-    """The manual's critical-move rule, checkable at a glance:
-    1. I am in check, or the opponent's last move was a capture;
-    2. one of my pieces is attacked by a cheaper piece, or attacked and undefended;
-    3. I can capture an undefended piece, or a piece worth at least the capturer;
-    4. three or more enemy pieces bear on my king's zone.
-    """
-    if board.is_check():
-        return True
-    if board.move_stack:
-        last = board.pop()
-        was_capture = board.is_capture(last)
-        board.push(last)
-        if was_capture:
-            return True
-    us = board.turn
-    for sq in board.pieces(chess.PAWN, us) | board.pieces(chess.KNIGHT, us) | board.pieces(chess.BISHOP, us) \
-            | board.pieces(chess.ROOK, us) | board.pieces(chess.QUEEN, us):
-        if _under_threat(board, sq):
-            return True
-    for m in board.legal_moves:
-        if board.is_capture(m) and not board.is_en_passant(m):
-            victim = board.piece_type_at(m.to_square)
-            if VALUE[victim] >= VALUE[board.piece_type_at(m.from_square)] or not board.attackers(not us, m.to_square):
-                return True
-    king = board.king(us)
-    zone = chess.SquareSet(chess.BB_KING_ATTACKS[king]) | chess.SquareSet.from_square(king)
-    attackers = set()
-    for sq in zone:
-        attackers |= set(board.attackers(not us, sq))
-    return len(attackers) >= 3
-
-
 class Hybrid:
     def __init__(self, seed: int):
         self.seed = seed
@@ -200,23 +148,15 @@ class Hybrid:
             extra = [m for m in forcing_moves(self.board) if m not in pool]
             n_forcing = len(extra)
             pool += extra
-        trigger = self.opts["trigger"]
-        threshold = float(self.opts["threshold"])
-        scores = None
-        if trigger == "every":
-            critical = True
-        elif trigger == "rule":
-            critical = rule_trigger(self.board)
-        elif trigger == "policy":
-            critical = cands[0].policy < threshold
-        elif trigger == "maiavalue":
-            vals = [c.value for c in cands[:k]]
-            critical = len(vals) > 1 and max(vals) - min(vals) > threshold
-        elif trigger == "oracle":
+        trigger = make_trigger(self.opts["trigger"], float(self.opts["threshold"]))
+        ctx = Context(self.board, cands, k, pool, sampled, self.judge_scores)
+        decision = trigger.decide(ctx)
+        critical, scores = decision.critical, decision.scores or None
+        if self.opts["record_labels"] == "true" and scores is None:
             scores = self.judge_scores(list(dict.fromkeys(pool + [sampled])))
-            critical = max(scores[m] for m in pool if m in scores) - scores.get(sampled, 0.0) > threshold
-        else:
-            raise ValueError(trigger)
+        gap = None
+        if scores and sampled in scores:
+            gap = max(scores[m] for m in pool if m in scores) - scores[sampled]
         if critical and len(pool) > 1:
             if scores is None:
                 scores = self.judge_scores(pool)
@@ -225,7 +165,8 @@ class Hybrid:
             move = sampled
         if self.log:
             self.log.write(json.dumps({
-                "fen": self.board.fen(), "ply": self.board.ply(), "trigger": trigger,
+                "fen": self.board.fen(), "ply": self.board.ply(), "trigger": trigger.name,
+                "trigger_seconds": decision.human_seconds, "label_gap": gap,
                 "critical": critical, "sampled": sampled_uci, "top": [m.uci() for m in top],
                 "maia_values": [round(c.value, 3) for c in cands[:k]],
                 "maia_policy": [round(c.policy, 4) for c in cands[:k]],
