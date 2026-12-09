@@ -8,11 +8,11 @@ finished chunks are reused.
 
 from __future__ import annotations
 
-import json
 
 from . import players
 from .config import RAW
 from .matches import MatchSpec, run_match
+from .io import append_jsonl, read_jsonl
 from .ratings import fit
 
 LOW, HIGH = 1320, 3190
@@ -51,7 +51,9 @@ def rate(run: str, player: dict, guess: float, target: float, max_games: int = 3
         if est:
             print(f"{est['player']}: {est['rating']:.0f} ± {est['error95']:.0f} after {est['games']} games",
                   flush=True)
-    with (RAW / run / "ratings.jsonl").open("a") as f:
-        f.write(json.dumps(est) + "\n")
+    # Idempotent: re-running a finished job does not add a second row.
+    done = [r for r in read_jsonl(RAW / run / "ratings.jsonl") if r.get("player") == est["player"]]
+    if not done or done[-1].get("games") != est["games"]:
+        append_jsonl(RAW / run / "ratings.jsonl", est)
     print(f"DONE {est}", flush=True)
     return est

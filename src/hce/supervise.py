@@ -23,6 +23,7 @@ import time
 from datetime import datetime, timezone
 
 from .config import RAW, ROOT
+from .io import atomic_write_text
 
 STALL_SECONDS = 45 * 60
 MAX_FAILURES = 4
@@ -67,12 +68,12 @@ def main() -> None:
                 os.killpg(child.pid, signal.SIGKILL)
                 child.wait()
                 break
-            status_file.write_text(json.dumps({
+            atomic_write_text(status_file, json.dumps({
                 "state": "running", "pid": child.pid, "restarts": restarts, "ledger_rows": n,
                 "last_progress": datetime.fromtimestamp(last_progress, timezone.utc).isoformat(timespec="seconds"),
                 "updated": now()}))
         if cause is None:
-            status_file.write_text(json.dumps({"state": "done", "restarts": restarts,
+            atomic_write_text(status_file, json.dumps({"state": "done", "restarts": restarts,
                                                "ledger_rows": rows(), "updated": now()}))
             return
         tail = log.read_text().splitlines()[-40:]
@@ -86,7 +87,7 @@ def main() -> None:
         failures += 1
         restarts += 1
         if failures >= MAX_FAILURES:
-            status_file.write_text(json.dumps({"state": "gave_up", "restarts": restarts,
+            atomic_write_text(status_file, json.dumps({"state": "gave_up", "restarts": restarts,
                                                "cause": cause, "updated": now()}))
             return
         time.sleep(60)

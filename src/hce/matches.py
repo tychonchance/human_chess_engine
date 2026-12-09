@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import time
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ from pathlib import Path
 
 from . import players
 from .config import RAW, ROOT, path, provenance
+from .io import append_jsonl, atomic_write_text, read_jsonl
 
 
 @dataclass
@@ -47,7 +49,7 @@ def _chunk_cmd(m: MatchSpec, i: int, out: Path) -> list[str]:
     return [
         str(path("fastchess")),
         *players.fastchess_args(m.a, seed), *players.fastchess_args(m.b, seed + 50_000),
-        "-each", "proto=uci",
+        "-each", "proto=uci", "restart=on",
         "-openings", f"file={path('book')}", "format=pgn", "order=sequential", f"start={start}",
         "-rounds", str(m.pairs_per_chunk), "-games", "2", "-repeat",
         "-concurrency", str(m.concurrency), "-maxmoves", str(m.maxmoves),
@@ -55,8 +57,27 @@ def _chunk_cmd(m: MatchSpec, i: int, out: Path) -> list[str]:
     ]
 
 
+def _reconcile_ledger(m: MatchSpec) -> None:
+    """Append ledger rows for chunks committed just before a crash."""
+    ledger = RAW / m.run / "ledger.jsonl"
+    have = {(r["pair"], r["chunk"]) for r in read_jsonl(ledger)}
+    for meta in sorted(m.dir.glob("chunk_*.json")):
+        row = json.loads(meta.read_text())
+        if (row["pair"], row["chunk"]) not in have and meta.with_suffix(".pgn").exists():
+            append_jsonl(ledger, row)
+
+
 def run_match(m: MatchSpec, verbose: bool = True) -> list[Path]:
+    """Play every unfinished chunk. Safe to kill at any point and re-run.
+
+    The commit point of a chunk is the rename of chunk_NNNN.pgn.part to
+    chunk_NNNN.pgn. Its move logs and metadata are put in place just before it;
+    a chunk without its .pgn is unfinished and replayed from scratch, discarding
+    any partial PGN, move logs or metadata. Engines restart for every game, so a
+    replayed chunk reproduces the same games.
+    """
     m.dir.mkdir(parents=True, exist_ok=True)
+    _reconcile_ledger(m)
     env = dict(os.environ, OMP_NUM_THREADS="1", PYTHONPATH=str(ROOT / "src"))
     n_chunks = -(-m.pairs // m.pairs_per_chunk)
     done = []
@@ -66,22 +87,33 @@ def run_match(m: MatchSpec, verbose: bool = True) -> list[Path]:
             done.append(out)
             continue
         part = out.with_suffix(".pgn.part")
+        moves_part, moves = m.dir / f"chunk_{i:04d}.moves.part", m.dir / f"chunk_{i:04d}.moves"
+        meta = out.with_suffix(".json")
         part.unlink(missing_ok=True)
+        meta.unlink(missing_ok=True)
+        for d in (moves_part, moves):
+            shutil.rmtree(d, ignore_errors=True)
+        moves_part.mkdir()
         t0 = time.time()
         log = m.dir / f"chunk_{i:04d}.log"
-        env["HCE_MOVELOG_DIR"] = str(m.dir)
+        env["HCE_MOVELOG_DIR"] = str(moves_part)
         with log.open("w") as f:
             subprocess.run(_chunk_cmd(m, i, part), cwd=m.dir, env=env, stdout=f,
                            stderr=subprocess.STDOUT, check=True)
-        games = part.read_text().count("[Result ")
+        text = part.read_text()
+        games = text.count("[Result ")
         if games != 2 * m.pairs_per_chunk:
             raise RuntimeError(f"{part}: expected {2 * m.pairs_per_chunk} games, got {games}; see {log}")
-        part.rename(out)
-        forfeits = out.read_text().count('[Termination "time forfeit"]')
-        row = {"pair": m.dir.name, "chunk": i, "games": games, "time_forfeits": forfeits, "seconds": round(time.time() - t0, 1),
-               **provenance(m.spec(), m.seed)}
-        with (RAW / m.run / "ledger.jsonl").open("a") as f:
-            f.write(json.dumps(row) + "\n")
+        row = {"pair": m.dir.name, "chunk": i, "games": games,
+               "time_forfeits": text.count('[Termination "time forfeit"]'),
+               "seconds": round(time.time() - t0, 1), **provenance(m.spec(), m.seed)}
+        atomic_write_text(meta, json.dumps(row))
+        moves_part.rename(moves)
+        with part.open("rb") as f:
+            os.fsync(f.fileno())
+        os.replace(part, out)  # commit
+        append_jsonl(RAW / m.run / "ledger.jsonl", row)
+        (m.dir / "config.json").unlink(missing_ok=True)
         if verbose:
             print(f"{m.dir.name} chunk {i + 1}/{n_chunks}: {games} games in {row['seconds']} s", flush=True)
         done.append(out)

@@ -30,7 +30,7 @@ import chess.engine
 
 from . import players
 from .config import ROOT, path
-from .triggers import Context, make_trigger, rule_trigger  # noqa: F401 (rule_trigger re-exported)
+from .triggers import Context, make_trigger
 
 OPTIONS = {  # name: (type, default)
     "elo": ("spin", 1500), "k": ("spin", 3), "trigger": ("string", "every"),
