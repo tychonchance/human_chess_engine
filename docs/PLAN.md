@@ -134,12 +134,12 @@ Phase 0 measures how much any algorithm could add to a 1500 player who proposes 
 
 **Acceptance criteria**
 
-- [ ] One command builds the environment and plays a 10-game smoke match on the M2 in under 10 minutes.
-- [ ] The intuition model playing alone is rated at the 1500, 2200 and 2600 settings, each within ±20 Elo at 95% confidence.
-- [ ] Candidate-recall tables cover at least 10,000 positions per rating for k = 1, 2, 3 and 5.
-- [ ] Every configuration in step 4 has a ceiling rating within ±30 Elo.
-- [ ] A table gives the affordable tree size per critical move at each time budget.
-- [ ] **Gate 0** is recorded: the ceiling at k = 2 and 3 for each rating, compared with 2900; whether the bigger gain lies in better judging or in better candidates (a forcing-move checklist, a stronger player); and the time budget per game that later phases target.
+- [x] One command builds the environment and plays a 10-game smoke match on the M2 in under 10 minutes.
+- [x] The intuition model playing alone is rated at the 1500, 2200 and 2600 settings, each within ±20 Elo at 95% confidence.
+- [x] Candidate-recall tables cover at least 10,000 positions per rating for k = 1, 2, 3 and 5.
+- [x] Every configuration in step 4 has a ceiling rating within ±30 Elo.
+- [x] A table gives the affordable tree size per critical move at each time budget.
+- [ ] **Gate 0** is recorded (evidence in [phase0-results.md](phase0-results.md); awaiting Tycho's decision): the ceiling at k = 2 and 3 for each rating, compared with 2900; whether the bigger gain lies in better judging or in better candidates (a forcing-move checklist, a stronger player); and the time budget per game that later phases target.
 
 ## Phase 1 — Shared engine, data pipeline and benchmarks
 
