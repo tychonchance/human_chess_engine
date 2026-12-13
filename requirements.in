@@ -1,4 +1,7 @@
-chess
+# Below 2: Maia-3 asks for python-chess, whose current release only points to
+# chess 1.x. With chess 2 the resolver falls back to an old python-chess that
+# installs a second copy of the same module, and whichever lands last wins.
+chess>=1.11,<2
 numpy
 scipy
 pandas

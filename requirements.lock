@@ -16,8 +16,10 @@ cbor2==6.3.0
     # via modal
 certifi==2026.11.20
     # via modal
-chess==2.0.0
-    # via -r requirements.in
+chess==1.11.2
+    # via
+    #   -r requirements.in
+    #   python-chess
 click==8.5.1
     # via
     #   huggingface-hub
@@ -108,7 +110,7 @@ pygments==2.21.0
     #   rich
 pytest==9.2.0
     # via -r requirements.in
-python-chess==1.2.0
+python-chess==1.999
     # via maia3
 python-dateutil==4.0.0
     # via pandas

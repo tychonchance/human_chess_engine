@@ -188,15 +188,18 @@ class Hybrid:
             "max_held": ledger.max_held, "max_visualised": ledger.max_visualised}
 
     def judge_scores(self, moves: list[chess.Move]) -> dict[chess.Move, float]:
+        """Expected score (0 to 1) of each move, best first. The order comes from
+        the raw scores, so moves whose expected scores round to the same value,
+        as in won or lost positions, still rank correctly. Equal scores keep the
+        order of `moves`."""
         nodes = int(self.opts["judge_nodes"])
         infos = self.judge.analyse(self.board, chess.engine.Limit(nodes=nodes),
                                    multipv=len(moves), root_moves=moves)
-        out = {}
-        for info in infos:
-            if "pv" in info and info["pv"]:
-                s = info["score"].pov(self.board.turn)
-                out[info["pv"][0]] = s.wdl(model="sf", ply=self.board.ply()).expectation()
-        return out
+        scored = [(info["score"].pov(self.board.turn), info["pv"][0]) for info in infos if info.get("pv")]
+        scored.sort(key=lambda x: moves.index(x[1]))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        # Phase 0 used the sf12 model, so the oracle trigger's threshold refers to it.
+        return {m: s.wdl(model="sf12", ply=self.board.ply()).expectation() for s, m in scored}
 
     def choose(self) -> chess.Move:
         t0 = time.time()
@@ -233,7 +236,7 @@ class Hybrid:
         elif critical and len(pool) > 1:
             if scores is None:
                 scores = self.judge_scores(pool)
-            move = max((m for m in pool if m in scores), key=lambda m: scores[m])
+            move = next(m for m in scores if m in pool)  # best first
         else:
             move = sampled
         if self.log:

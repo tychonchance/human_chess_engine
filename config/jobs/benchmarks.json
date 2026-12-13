@@ -1,18 +1,5 @@
 [
  {
-  "type": "rate",
-  "run": "p1-ceiling",
-  "player": {
-   "kind": "hybrid",
-   "elo": 1500,
-   "k": 3,
-   "trigger": "every"
-  },
-  "guess": 2900,
-  "target": 30,
-  "chunks": 8
- },
- {
   "type": "match",
   "run": "p1-anchors",
   "a": {
