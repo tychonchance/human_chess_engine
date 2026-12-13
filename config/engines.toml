@@ -4,15 +4,29 @@
 
 [stockfish]
 version = "sf_19"
+
+[stockfish.darwin-arm64]
 url = "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-macos-universal.tar.gz"
 sha256 = "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77"
 binary = "engines/stockfish/stockfish-macos-universal"
 
+[stockfish.linux-x86_64]  # Modal
+url = "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz"
+sha256 = "9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f"
+binary = "engines/stockfish/stockfish-linux-x86-64-universal"
+
 [fastchess]
 version = "v1.8.3-alpha"
+
+[fastchess.darwin-arm64]
 url = "https://github.com/Disservin/fastchess/releases/download/v1.8.3-alpha/fastchess-mac-arm64.tar"
 sha256 = "f7a812354d5c5944c0c8070c6fc492077589f98560412a977bb077cee4f441d8"
 binary = "engines/fastchess-mac-arm64/fastchess"
+
+[fastchess.linux-x86_64]
+url = "https://github.com/Disservin/fastchess/releases/download/v1.8.3-alpha/fastchess-linux-x86-64.tar"
+sha256 = "7ab4879eda78de88f210d87c04c65f9ea274d20e18d4f1745c6a3ddd8ef35d7e"
+binary = "engines/fastchess-linux-x86-64/fastchess"
 
 [ordo]
 # No macOS release; built from source. NSPINLOCKS replaces pthread spinlocks,
