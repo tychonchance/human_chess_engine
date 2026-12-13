@@ -177,7 +177,7 @@ Phase 1 delivers the machinery every later phase uses (brief step 1). Python is 
 
 - [x] Incremental evaluation and single-move score changes equal full recomputation across 1 million random sequences, with zero mismatches. (13 December 2026: `python -m hce.check_incremental`, 3.5 million moves.)
 - [ ] With deep Stockfish judging the candidates, the hybrid player reproduces the Phase 0 ceiling within its interval.
-- [ ] Same seed and budget give identical moves and costs.
+- [x] Same seed and budget give identical moves and costs. (13 December 2026: two runs on Modal, 36 games and 1,793 moves identical; `tests/repeat_check.py`.)
 - [ ] One config produces at least 1 million Lichess positions with labelled candidates and 10 million fishtest positions in under 24 hours, on the M2 or on Modal with the cost reported, with no game shared across splits.
 - [ ] A 2,000-game gauntlet of the hybrid player finishes in under 3 hours, on the M2 or on Modal with the cost reported, and gives a rating within ±20 Elo at 95% confidence.
 - [ ] The harness recovers a known gap: Stockfish at UCI\_Elo 1800 versus 2000 gives a gap whose 95% interval contains 200.

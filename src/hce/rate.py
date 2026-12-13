@@ -44,7 +44,7 @@ def rate_many(run: str, player: dict, guess: float, target: float, play, max_gam
               pairs_per_chunk: int = 12, chunks: int = 4, seed: int = 1) -> dict:
     """`rate`, but `chunks` chunks at a time: `play` takes a list of (MatchSpec
     fields, chunk index) and returns when they are all finished. The first round
-    plays one chunk against each of several anchors around the guess."""
+    plays one chunk against each of up to four anchors around the guess."""
     while True:
         est = current(run, player)
         if est and est["error95"] <= target and est["games"] >= 100:
@@ -62,7 +62,8 @@ def rate_many(run: str, player: dict, guess: float, target: float, play, max_gam
             anchors = [nearest_anchor(centre)] * n
         else:
             centre = est["rating"] if est else guess
-            anchors = [nearest_anchor(centre + 200 * (j - (chunks - 1) / 2)) for j in range(chunks)]
+            first = min(chunks, 4)
+            anchors = [nearest_anchor(centre + 200 * (j - (first - 1) / 2)) for j in range(first)]
         tasks, taken = [], {}
         for a in anchors:
             fields = {"run": run, "a": player, "b": players.stockfish_elo(a), "pairs": pairs_per_chunk,
