@@ -27,6 +27,7 @@ per_game = 4
 candidates = 5      # moves kept from the intuition model, with probabilities
 score = 3           # candidates scored by Stockfish, as separate lines
 depth = 14          # fixed depth, so labels do not depend on the machine
+max_nodes = 50_000_000  # about 300 times the average; stops rare searches that never end
 
 [fishtest]
 positions = 10_000_000

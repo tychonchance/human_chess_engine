@@ -235,7 +235,7 @@ def label(shard: int, folder: Path) -> int:
         board = board_of(row)
         pool = [chess.Move.from_uci(m) for m, _ in c["top"][:cfg["score"]]]
         # A new game each time clears the hash, so a label depends on nothing else.
-        infos = sf.analyse(board, chess.engine.Limit(depth=cfg["depth"]), multipv=len(pool),
+        infos = sf.analyse(board, chess.engine.Limit(depth=cfg["depth"], nodes=cfg["max_nodes"]), multipv=len(pool),
                            root_moves=pool, game=object())
         scores = {i["pv"][0].uci(): cp(i["score"], board.turn) for i in infos if i.get("pv")}
         lines.append(json.dumps({"top": c["top"], "scores": [scores.get(m.uci()) for m in pool]}) + "\n")

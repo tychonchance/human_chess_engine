@@ -1,6 +1,6 @@
 # Rating measurement: depth-limited anchors and our own maximum-likelihood fit
 
-Status: accepted by Tycho on 13 December 2026. It refines a settled decision in CLAUDE.md.
+Status: accepted by Tycho on 13 December 2026, and refined the same day by [ADR 0003](0003-measured-rating-scale.md): the spacing of the anchors is measured, not read from their labels. It refines a settled decision in CLAUDE.md.
 
 Ratings stay anchored to Stockfish's `UCI_LimitStrength`/`UCI_Elo`, but three details differ from what CLAUDE.md implies.
 

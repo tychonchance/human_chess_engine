@@ -1,0 +1,268 @@
+[
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1320
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1400
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1400
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1500
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1500
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1600
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1600
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1700
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1700
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1800
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1800
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1900
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1900
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2000
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2000
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2100
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2100
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2200
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2200
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2300
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2300
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2400
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2400
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2500
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2500
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2600
+  },
+  "pairs": 500,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2600
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2700
+  },
+  "pairs": 500,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2700
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2800
+  },
+  "pairs": 500,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2800
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2900
+  },
+  "pairs": 500,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2900
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 3000
+  },
+  "pairs": 200,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 3000
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 3100
+  },
+  "pairs": 200,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 3100
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 3190
+  },
+  "pairs": 200,
+  "pairs_per_chunk": 25
+ }
+]

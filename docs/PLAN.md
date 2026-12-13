@@ -89,7 +89,7 @@ Four ledgers are kept apart:
 ### Elo measurement
 
 - The hybrid player (intuition model, trigger and algorithm) runs as one UCI engine with a human-time budget per game, enforced deterministically from the cost ledger.
-- Ratings are anchored to Stockfish's strength-limited mode, whose UCI\_Elo setting (1320–3190) is calibrated to the CCRL Blitz list (ADR 0001). A faster fixed-node ladder is calibrated against it once and used day to day.
+- Ratings use Stockfish's strength-limited mode (UCI\_Elo 1320–3190) as anchors. The gaps between anchors are measured in our own matches, and only the 2900 level is held at its label, which refers to the CCRL Blitz list (ADRs 0001 and 0003). A faster fixed-node ladder is calibrated against it once and used day to day.
 - Matches use a balanced opening book with colour-reversed pairs. Ratings carry 95% intervals; yes/no decisions use SPRT.
 - The headline frontier is Elo gained over the baseline against human-hours per game, one curve per design. A second frontier plots Elo against memorisation load.
 
