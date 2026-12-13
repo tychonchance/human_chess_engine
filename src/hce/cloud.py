@@ -9,11 +9,12 @@
     python -m hce.cloud cost <run>            # what the run's chunks cost
 
 `play` and `data` deploy the current commit and start it on Modal, so nothing
-depends on this machine afterwards. A jobs file is a list of {"type": "rate", ...} (arguments of hce.rate.rate) and
+depends on this machine afterwards. A jobs file is a list of {"type": "rate", ...}
+(arguments of hce.rate.rate_many), {"type": "sprt", ...} (hce.sprt.test) and
 {"type": "match", ...} (fields of MatchSpec). A small driver container runs the
-jobs side by side and hands chunks to workers. Chunks are the same as on the Mac: a worker plays one on its
-own disk and copies it to the results volume, PGN last, so a pre-empted chunk is
-simply replayed and a re-run skips what is finished.
+jobs side by side and hands chunks to workers. Chunks are the same as on the Mac:
+a worker plays one on its own disk and copies it to the results volume, PGN last,
+so a pre-empted chunk is simply replayed and a re-run skips what is finished.
 
 Nothing secret goes into the image: only src/, agpl/, config/ and the pinned
 requirements. Jobs use public models and data.
@@ -113,7 +114,7 @@ def drive(jobs: list[dict], max_usd: float) -> list[dict]:
     """Run jobs side by side; results live on the volume, so this can restart.
     Starts no new chunks once this run's chunks have cost max_usd."""
     from concurrent.futures import ThreadPoolExecutor
-    from hce import matches, rate, ratings
+    from hce import matches, rate, ratings, sprt
     matches.RAW = rate.RAW = VOL  # read and write results on the volume
 
     spent = []
@@ -128,15 +129,17 @@ def drive(jobs: list[dict], max_usd: float) -> list[dict]:
 
     def run(job: dict) -> dict:
         job = dict(job)
-        if job.pop("type") == "rate":
-            return rate.rate_many(**job, play=play)
+        kind = job.pop("type")
+        if kind != "match":
+            return (rate.rate_many if kind == "rate" else sprt.test)(**job, play=play)
         m = _spec(job)
         play([(job, i) for i in range(-(-m.pairs // m.pairs_per_chunk))])
-        est = ratings.fit(sorted(m.dir.glob("chunk_*.pgn"))) if "sf" in m.dir.name else {}
-        return {"match": m.dir.name, "ratings": est}
+        table = ratings.score_table(sorted(m.dir.glob("chunk_*.pgn")))
+        return {"match": m.dir.name, "white_points": {f"{w} - {b}": t for (w, b), t in table.items()}}
 
     with ThreadPoolExecutor(len(jobs)) as ex:
         out = list(ex.map(run, jobs))
+    results.commit()  # ratings.jsonl
     for o in out:
         print(json.dumps(o))
     return out

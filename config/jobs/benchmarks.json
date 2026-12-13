@@ -1,0 +1,137 @@
+[
+ {
+  "type": "rate",
+  "run": "p1-ceiling",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "every"
+  },
+  "guess": 2900,
+  "target": 30,
+  "chunks": 8
+ },
+ {
+  "type": "match",
+  "run": "p1-gap",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1800
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2000
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 1
+  },
+  "guess": 600,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 10
+  },
+  "guess": 1000,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 30
+  },
+  "guess": 1300,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 100
+  },
+  "guess": 1600,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 300
+  },
+  "guess": 1900,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 1000
+  },
+  "guess": 2200,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 3000
+  },
+  "guess": 2500,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 10000
+  },
+  "guess": 2800,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 30000
+  },
+  "guess": 3000,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ }
+]
