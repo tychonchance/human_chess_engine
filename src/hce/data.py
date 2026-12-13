@@ -28,6 +28,7 @@ import json
 import random
 import re
 import tomllib
+from datetime import date, timedelta
 from functools import cache
 from pathlib import Path
 
@@ -331,6 +332,18 @@ def fishtest(file: Path, name: str, out: Path) -> dict:
     _save(done, root=np.frombuffer(b"".join(packed), np.uint8).reshape(-1, 33),
           score=np.array(scores, np.int16), game=np.array(games, np.uint64))
     return {"file": name, "games": n, "positions": len(scores), "unreadable_games": bad}
+
+
+def fishtest_dates(folders: list[str]) -> list[str]:
+    """The dates to sample: every `every_days` days, or the next date that has data."""
+    cfg = data_cfg()["fishtest"]
+    have = sorted(f for f in folders if re.fullmatch(r"\d\d-\d\d-\d\d", f) and cfg["from"] <= f <= cfg["to"])
+    out, day = [], date.fromisoformat("20" + cfg["from"])
+    while day <= date.fromisoformat("20" + cfg["to"]):
+        if later := [f for f in have if f >= day.isoformat()[2:] and f not in out]:
+            out.append(later[0])
+        day += timedelta(days=cfg["every_days"])
+    return out
 
 
 def finish_fishtest(src: Path, out: Path, taken: np.ndarray) -> dict:

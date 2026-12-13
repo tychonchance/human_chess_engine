@@ -52,3 +52,8 @@ def test_split_is_stable_and_near_its_shares():
     s = [data.split_of(f"g{i}") for i in range(20_000)]
     assert s == [data.split_of(f"g{i}") for i in range(20_000)]
     assert abs(s.count("test") / 20_000 - 0.05) < 0.01 and abs(s.count("val") / 20_000 - 0.05) < 0.01
+
+
+def test_fishtest_dates_skip_gaps():
+    have = ["25-02-20", "25-03-01", "25-03-18", "25-03-29", "26-12-25", "LICENSE"]
+    assert data.fishtest_dates(have) == ["25-03-01", "25-03-18", "25-03-29"]

@@ -89,7 +89,7 @@ def _spec(fields: dict):
 
 
 @app.function(image=image, cpu=CPU, memory=MEMORY, timeout=3 * 3600, retries=3,
-              max_containers=MAX_WORKERS, volumes={str(VOL): results})
+              max_containers=MAX_WORKERS, scaledown_window=15, volumes={str(VOL): results})
 def chunk(fields: dict, i: int) -> dict:
     """Play one chunk and commit it to the results volume; returns its row."""
     from hce import matches
@@ -289,14 +289,11 @@ def data_drive(limit: int = 0) -> dict:
     """Build both datasets. `limit` > 0 stops after that many Lichess shards and
     fishtest dates: a timing sample whose files the full run then reuses."""
     import time
-    from datetime import date, timedelta
-    from hce.data import data_cfg
+    from huggingface_hub import HfApi
+    from hce.data import data_cfg, fishtest_dates
     t0, cfg = time.time(), data_cfg()
-    f = cfg["fishtest"]
-    day, dates = date.fromisoformat("20" + f["from"]), []
-    while day <= date.fromisoformat("20" + f["to"]):
-        dates.append(day.isoformat()[2:])
-        day += timedelta(days=f["every_days"])
+    folders = [f.path for f in HfApi().list_repo_tree("official-stockfish/fishtest_pgns", repo_type="dataset")]
+    dates = fishtest_dates(folders)
     fish_calls = [data_fishtest.spawn(d) for d in (dates[-limit:] if limit else dates)]
     months = list(data_extract.map(cfg["lichess"]["months"]))
     print(f"extracted {months} after {time.time() - t0:.0f} s")
