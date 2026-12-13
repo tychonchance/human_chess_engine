@@ -7,4 +7,4 @@ fishtest_weight = 0.25   # weight of fishtest positions in the score loss
 batch = 16384
 epochs = 6
 learning_rate = 4.0      # centipawns per step, decayed to zero along a cosine
-smoothness = 1e-6        # penalty on squared differences between neighbouring squares
+smoothness = 1e-8        # penalty on squared differences between neighbouring squares; 1e-6 flattens the tables

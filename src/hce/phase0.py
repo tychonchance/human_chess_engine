@@ -63,7 +63,7 @@ def move_stats(name: str) -> dict:
 def report() -> None:
     rows = []
     for p, _, target in jobs():
-        est = current(RUN, p)
+        est = current(RUN, p, labels=True)  # as published; hce.phase1 gives both scales
         if not est:
             continue
         row = {**est, "target": target}

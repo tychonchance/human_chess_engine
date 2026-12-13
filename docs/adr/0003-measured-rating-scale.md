@@ -6,7 +6,7 @@ ADR 0001 takes the labels of Stockfish's UCI_Elo anchors at face value. Phase 1'
 
 ADR 0001 also says that limiting an anchor's depth gives its calibrated strength. That holds at 2900, where fixed-depth and clocked anchors are equal (−22 ± 22 at 10+0.1, 27 ± 33 at 60+0.6). Lower down it does not: clocked anchors are stronger by 88 ± 28 at 1320, 168 ± 29 at 1800 and 144 ± 27 at 2300. On a clock the spacing is uneven too (65 ± 26 from 1800 to 2000), so going back to clocks would not repair the scale.
 
-**Decision.** Anchors keep their fixed depth, which makes results independent of the machine. Ratings come from one joint fit of every game, with the anchors' ratings left free and only sf2900 held at 2900. That is the level Objective 2 is judged at, and the one where the label survives the clock test. Elo gains, the project's metric, then depend on games alone.
+**Decision.** Anchors keep their fixed depth, which makes results independent of the machine. Ratings come from one joint fit of every game, with the anchors' ratings left free and only sf2900 held at 2900. The fitted values are frozen in `config/anchors.toml`, so that a rating does not shift whenever more games are played; `python -m hce.anchors freeze` renews them. That is the level Objective 2 is judged at, and the one where the label survives the clock test. Elo gains, the project's metric, then depend on games alone.
 
 ## Consequences
 

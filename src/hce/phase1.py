@@ -13,7 +13,7 @@ from .evaluators import make_evaluator
 from .io import read_jsonl
 from .meter import logged, meter, pattern_table
 from .rate import current
-from .ratings import fit
+from .ratings import fit, label_ratings
 
 GAUNTLET = "p1-gauntlet"
 WEIGHTS = "weights/tapered-p1.json"
@@ -29,10 +29,9 @@ def ceiling() -> None:
 
 
 def rescaled() -> None:
-    """Phase 0's ratings on the measured scale."""
-    new = anchors.measured_scale()
+    """Phase 0's ratings as published, and on the measured scale."""
     pgns = sorted((RAW / "phase0").glob("*__vs__sf*/chunk_*.pgn"))
-    old = fit(pgns)
+    old, new = fit(pgns, label_ratings(pgns)), fit(pgns)
     print("| Player | Rating by labels | Gain | Rating by measured spacing | Gain |\n| --- | --- | --- | --- | --- |")
     for n in sorted(x for x in old if x.startswith(("maia", "hyb"))):
         base = n.split("-")[1] if n.startswith("hyb") else n
@@ -41,11 +40,10 @@ def rescaled() -> None:
 
 
 def ladder() -> None:
-    new = anchors.measured_scale()
-    print("| Nodes per move | Rating by labels | Rating by measured spacing | Games |\n| --- | --- | --- | --- |")
+    print("| Nodes per move | Rating | Rating by labels | Games |\n| --- | --- | --- | --- |")
     for d in sorted({int(f.name.split("__")[0][3:]) for f in (RAW / "p1-ladder").glob("sfn*__vs__*")}):
-        e = current("p1-ladder", players.stockfish_nodes(d))
-        print(f"| {d:,} | {e['rating']:.0f} ± {e['error95']:.0f} | {new[f'sfn{d}']['rating']:.0f} | {e['games']} |")
+        e, old = (current("p1-ladder", players.stockfish_nodes(d), labels=x) for x in (False, True))
+        print(f"| {d:,} | {e['rating']:.0f} ± {e['error95']:.0f} | {old['rating']:.0f} | {e['games']} |")
 
 
 def data() -> None:
@@ -74,13 +72,12 @@ def gauntlet() -> None:
     rows = logged(GAUNTLET)
     if not rows:
         return
-    new = anchors.measured_scale(anchors.RUNS + (GAUNTLET,))
     for r in rows:
         pgns = sorted((RAW / GAUNTLET).glob(f"{r['player']}__vs__*/chunk_*.pgn"))
         e = fit(pgns)[r["player"]]
         chunks = [c for c in read_jsonl(RAW / GAUNTLET / "ledger.jsonl") if c["pair"].startswith(r["player"] + "__")]
-        print(f"{r['player']}: {e['rating']:.0f} ± {e['error95']:.0f} by labels, {new[r['player']]['rating']:.0f} by "
-              f"measured spacing, {e['games']} games, ${sum(c.get('usd', 0) for c in chunks):.2f}")
+        print(f"{r['player']}: {e['rating']:.0f} ± {e['error95']:.0f}, {e['games']} games"
+              f", ${sum(c.get('usd', 0) for c in chunks):.2f}")
         print({k: round(v, 2) if isinstance(v, float) else v for k, v in r.items()})
 
 

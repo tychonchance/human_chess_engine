@@ -1,22 +1,25 @@
 """How far apart the Stockfish anchors really are.
 
-    python -m hce.anchors        # tables from the raw games
+    python -m hce.anchors           # tables from the raw games
+    python -m hce.anchors freeze    # write the scale to config/anchors.toml
 
-Every rating in this project takes Stockfish's UCI_Elo levels at face value. This
-module plays neighbouring levels against each other and compares the Elo gap
-they show with the one on their labels.
+Stockfish's UCI_Elo labels are unevenly spaced, so ratings use the gaps measured
+between neighbouring levels instead (ADR 0003). The frozen scale is what every
+other module rates against; it changes only when someone freezes it again.
 """
 
 from __future__ import annotations
 
 import re
+import sys
 
-from .config import RAW
+from .config import RAW, ROOT
+from .io import atomic_write_text
 from .ratings import fit
 
 RUN = "p1-anchors"
 RUNS = ("phase0", "p1-anchors", "p1-gap", "p1-ladder", "p1-ceiling-2")
-CHAIN = (1320, 1500, 1700, 1900, 2100, 2300, 2500, 2700, 2900, 3100)
+CHAIN = (1320, *range(1400, 3101, 100), 3190)
 PAIR = re.compile(r"sf(\d+)(?:-tc([\d.+]+))?__vs__sf(\d+)(?:-tc([\d.+]+))?$")
 
 
@@ -48,7 +51,19 @@ def measured_scale(runs: tuple[str, ...] = RUNS) -> dict[str, dict]:
     return fit(pgns, {"sf2900": 2900.0})
 
 
+def freeze() -> None:
+    est = measured_scale()
+    body = "".join(f"{a} = {est[f'sf{a}']['rating']:.1f}  # ± {est[f'sf{a}']['error95']:.0f}, "
+                   f"{est[f'sf{a}']['games']} games\n" for a in CHAIN)
+    atomic_write_text(ROOT / "config/anchors.toml", (
+        "# Measured ratings of the Stockfish anchors, by UCI_Elo label (ADR 0003).\n"
+        f"# Written by `python -m hce.anchors freeze` from runs {', '.join(RUNS)}.\n"
+        "# sf2900 is held at its label. Margins are 95%, relative to it.\n\n[rating]\n" + body))
+
+
 def main() -> None:
+    if sys.argv[1:] == ["freeze"]:
+        freeze()
     print("| Anchors | On the label | Measured | Games |\n| --- | --- | --- | --- |")
     for r in gaps():
         c = "" if r["clock"] == (None, None) else f" ({' vs '.join(t or 'fixed depth' for t in r['clock'])})"

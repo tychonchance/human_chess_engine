@@ -11,31 +11,34 @@ from __future__ import annotations
 import math
 
 from . import players
-from .config import RAW
+from .config import RAW, stable_hash
 from .matches import MatchSpec, run_match
 from .io import append_jsonl, read_jsonl
-from .ratings import fit
-
-LOW, HIGH = 1320, 3190
+from .ratings import anchor_table, fit, label_ratings
 
 
-def nearest_anchor(estimate: float, step: int = 50) -> int:
-    return int(min(HIGH, max(LOW, step * round(estimate / step))))
+def nearest_anchor(estimate: float) -> int:
+    """Label of the measured anchor whose rating is closest to the estimate."""
+    labels, ratings = anchor_table()
+    return min(zip(labels, ratings), key=lambda x: abs(x[1] - estimate))[0]
 
 
-def current(run: str, player: dict) -> dict | None:
+def current(run: str, player: dict, labels: bool = False) -> dict | None:
+    """Rating from a run's games; `labels` trusts the anchors' labels, as Phase 0 did."""
     name = players.name(player)
     pgns = sorted((RAW / run).glob(f"{name}__vs__*/chunk_*.pgn"))
     if not pgns:
         return None
-    est = fit(pgns)[name]
+    est = fit(pgns, label_ratings(pgns) if labels else None)[name]
     return {k: est[k] for k in ("player", "rating", "error95", "games", "score")}
 
 
 def record(run: str, est: dict) -> None:
-    # Idempotent: re-running a finished job does not add a second row.
+    # Idempotent: re-running a finished job does not add a second row, unless the
+    # rating scale has changed since.
+    est["scale"] = stable_hash(anchor_table())
     done = [r for r in read_jsonl(RAW / run / "ratings.jsonl") if r.get("player") == est["player"]]
-    if not done or done[-1].get("games") != est["games"]:
+    if not done or any(done[-1].get(k) != est[k] for k in ("games", "scale")):
         append_jsonl(RAW / run / "ratings.jsonl", est)
     print(f"DONE {est}", flush=True)
 

@@ -1,6 +1,6 @@
 # Phase 0 results and Gate 0
 
-Measured 6–9 December 2026 on the M2, branch `phase0/foundations`. All ratings are on Stockfish's UCI_Elo scale (CCRL Blitz, see ADR 0001) with 95% margins; "gain" is over the intuition model alone at the same setting. Every table regenerates from raw logs:
+Measured 6–9 December 2026 on the M2, branch `phase0/foundations`. All ratings are on Stockfish's UCI_Elo scale (CCRL Blitz, see ADR 0001) with 95% margins; "gain" is over the intuition model alone at the same setting. These ratings take the anchors' labels at face value. Since ADR 0003, ratings use the measured gaps between anchors instead; `python -m hce.phase1` prints every Phase 0 rating on both scales. Every table regenerates from raw logs:
 
 ```bash
 python -m hce.phase0 report     # ratings and ceilings
