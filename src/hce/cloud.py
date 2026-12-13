@@ -26,6 +26,8 @@ import json
 import shutil
 import subprocess
 import sys
+import threading
+import traceback
 from pathlib import Path
 
 import modal
@@ -112,17 +114,27 @@ def chunk(fields: dict, i: int) -> dict:
               volumes={str(VOL): results})
 def drive(jobs: list[dict], max_usd: float) -> list[dict]:
     """Run jobs side by side; results live on the volume, so this can restart.
-    Starts no new chunks once this run's chunks have cost max_usd."""
+    Starts no new chunks once these runs' chunks have cost max_usd, counting what
+    earlier attempts spent."""
     from concurrent.futures import ThreadPoolExecutor
     from hce import matches, rate, ratings, sprt
     matches.RAW = rate.RAW = VOL  # read and write results on the volume
 
-    spent = []
+    spent = [json.loads(f.read_text()).get("usd", 0) for run in {j["run"] for j in jobs}
+             for f in (VOL / run).glob("*/chunk_*.json")]
+
+    # The volume cannot be reloaded while any job is reading it, so jobs hold this
+    # lock except while their chunks are being played.
+    lock = threading.Lock()
 
     def play(tasks: list[tuple[dict, int]]) -> None:
         if sum(spent) >= max_usd:
             raise RuntimeError(f"stopped at the ${max_usd} limit for this run")
-        rows = list(chunk.starmap(tasks))
+        lock.release()
+        try:
+            rows = list(chunk.starmap(tasks))
+        finally:
+            lock.acquire()
         results.reload()
         spent.extend(r.get("usd", 0) for r in rows)
         print(f"{len(rows)} chunks of {rows[0]['pair']}: ${sum(r.get('usd', 0) for r in rows):.2f}")
@@ -137,11 +149,21 @@ def drive(jobs: list[dict], max_usd: float) -> list[dict]:
         table = ratings.score_table(sorted(m.dir.glob("chunk_*.pgn")))
         return {"match": m.dir.name, "white_points": {f"{w} - {b}": t for (w, b), t in table.items()}}
 
+    def attempt(job: dict) -> dict:
+        with lock:
+            try:
+                out = run(job)
+            except Exception as e:  # one job's failure must not hide or stop the others
+                traceback.print_exc()
+                out = {"job": job, "error": f"{type(e).__name__}: {e}"}
+        print(json.dumps(out), flush=True)
+        return out
+
     with ThreadPoolExecutor(len(jobs)) as ex:
-        out = list(ex.map(run, jobs))
+        out = list(ex.map(attempt, jobs))
     results.commit()  # ratings.jsonl
-    for o in out:
-        print(json.dumps(o))
+    if failed := [o for o in out if "error" in o]:
+        raise RuntimeError(f"{len(failed)} of {len(jobs)} jobs failed: {failed}")
     return out
 
 

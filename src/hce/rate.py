@@ -56,7 +56,9 @@ def rate_many(run: str, player: dict, guess: float, target: float, play, max_gam
             centre = est["rating"]
             # The margin shrinks with the square root of the games played.
             need = est["games"] * ((est["error95"] / target) ** 2 - 1) / (2 * pairs_per_chunk)
-            n = min(chunks, max(1, math.ceil(need)))
+            # At most double the games each round, so that an early, rough estimate
+            # does not settle which anchor most of the games are played against.
+            n = min(chunks, max(1, math.ceil(need)), max(1, est["games"] // (2 * pairs_per_chunk)))
             anchors = [nearest_anchor(centre)] * n
         else:
             centre = est["rating"] if est else guess

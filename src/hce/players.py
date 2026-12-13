@@ -42,8 +42,10 @@ def maia(elo: int, model: str | None = None) -> dict:
             "temperature": m["temperature"], "device": m["device"]}
 
 
-def stockfish_elo(elo: int) -> dict:
-    return {"kind": "sf_elo", "elo": elo}
+def stockfish_elo(elo: int, tc: str | None = None) -> dict:
+    """An anchor. With `tc` it plays on that clock instead of to a fixed depth,
+    which is only for checking the anchors themselves."""
+    return {"kind": "sf_elo", "elo": elo} | ({"tc": tc} if tc else {})
 
 
 def stockfish_nodes(nodes: int) -> dict:
@@ -69,7 +71,7 @@ def name(p: dict) -> str:
     if p["kind"] == "maia":
         return f"maia{p['elo']}"
     if p["kind"] == "sf_elo":
-        return f"sf{p['elo']}"
+        return f"sf{p['elo']}" + (f"-tc{p['tc']}" if p.get("tc") else "")
     if p["kind"] == "sf_nodes":
         return f"sfn{p['nodes']}"
     if p["kind"] == "hybrid":
@@ -106,8 +108,8 @@ def fastchess_args(p: dict, seed: int) -> list[str]:
     if p["kind"] == "sf_elo":
         return ["-engine", f"cmd={path('stockfish')}", f"name={n}",
                 "option.UCI_LimitStrength=true", f"option.UCI_Elo={p['elo']}",
-                "option.Threads=1", "option.Hash=16", f"tc={ANCHOR_CLOCK}",
-                f"depth={anchor_depth(p['elo'])}"]
+                "option.Threads=1", "option.Hash=16",
+                *([f"tc={p['tc']}"] if p.get("tc") else [f"tc={ANCHOR_CLOCK}", f"depth={anchor_depth(p['elo'])}"])]
     if p["kind"] == "sf_nodes":
         return ["-engine", f"cmd={path('stockfish')}", f"name={n}", "option.Threads=1",
                 "option.Hash=16", f"tc={ANCHOR_CLOCK}", f"nodes={p['nodes']}"]
