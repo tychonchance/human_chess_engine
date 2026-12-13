@@ -1,0 +1,34 @@
+[
+ {
+  "type": "match",
+  "run": "p1-ceiling",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "every"
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2900
+  },
+  "pairs": 120,
+  "pairs_per_chunk": 12
+ },
+ {
+  "type": "match",
+  "run": "p1-ceiling",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "every"
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2950
+  },
+  "pairs": 120,
+  "pairs_per_chunk": 12
+ }
+]
