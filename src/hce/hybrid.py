@@ -1,11 +1,16 @@
-"""The hybrid player as a UCI engine, here with a perfect judge (Phase 0 ceiling).
+"""The hybrid player as a UCI engine: intuition, trigger, and calculation.
 
 On each move the intuition model (Maia-3, run as its own UCI program through the
 AGPL wrapper in agpl/maia_policy) gives its candidates in policy order, with
 their probabilities and value-head scores, and the move it would play. A critical-move trigger
 decides whether to calculate. On a routine move the intuition model's own move is
-played. On a critical move a deep Stockfish chooses the best of the top-k
-candidates (plus forcing moves if enabled).
+played. On a critical move the `decider` option says who chooses between the
+top-k candidates (plus forcing moves if enabled):
+
+    judge   a deep Stockfish, the perfect judge that measures the ceiling
+    calc    Max Calculation (hce.calc) with a memorised evaluator, its time
+            divided by a time strategy (hce.timing) and charged to the cost
+            ledger. When the game's hours run out, intuition plays on.
 
 The trigger is chosen by the `trigger` and `threshold` options; see
 src/hce/triggers.py for the choices. With `record_labels` the judge also scores
@@ -29,13 +34,24 @@ import chess
 import chess.engine
 
 from . import players
+from .calc import MaxCalculation, Settings, forcing as forcing_moves, pattern_seconds
 from .config import ROOT, path
+from .cost import Ledger, OutOfTime
+from .evaluators import make_evaluator
+from .timing import calc_cfg, choose_pattern, difficulty, make_strategy
 from .triggers import Context, make_trigger
 
 OPTIONS = {  # name: (type, default)
     "elo": ("spin", 1500), "k": ("spin", 3), "trigger": ("string", "every"),
     "threshold": ("string", "0.05"), "forcing": ("check", "false"),
     "judge_nodes": ("spin", 1_000_000), "record_labels": ("check", "false"),
+    "decider": ("string", "judge"), "evaluator": ("string", "material"),
+    "strategy": ("string", "even"), "budget_hours": ("string", str(calc_cfg()["time"]["budget_hours"])),
+    "expected_critical": ("string", str(calc_cfg()["time"]["expected_critical"])),
+    "pattern": ("string", "auto"),  # or a fixed size, for tests of one size
+    "backup": ("string", "best"), "forcing_replies": ("check", "false"),
+    "recaptures": ("check", "true"), "margin": ("string", "0"),
+    "error_rate": ("string", "0"), "cost_scale": ("string", "1"),
 }
 
 
@@ -101,12 +117,6 @@ class MaiaClient:
             self.p.kill()
 
 
-def forcing_moves(board: chess.Board) -> list[chess.Move]:
-    """Checks, captures and promotions: what a human lists in under 30 s."""
-    return [m for m in board.legal_moves
-            if board.is_capture(m) or board.gives_check(m) or m.promotion]
-
-
 class Hybrid:
     def __init__(self, seed: int):
         self.seed = seed
@@ -115,15 +125,67 @@ class Hybrid:
         self.judge = None
         self.board = chess.Board()
         self.position_line = "position startpos"
+        self.calc = None
         logdir = os.environ.get("HCE_MOVELOG_DIR")
         self.log = open(os.path.join(logdir, f"moves_{os.getpid()}.jsonl"), "a") if logdir else None
 
     def ensure_started(self) -> None:
         if self.maia is None:
             self.maia = MaiaClient(int(self.opts["elo"]), self.seed)
-        if self.judge is None:
+        if self.opts["decider"] == "calc" and self.calc is None:
+            self.new_game()
+        needs_judge = self.opts["decider"] == "judge" or self.opts["trigger"] == "oracle" \
+            or self.opts["record_labels"] == "true"
+        if self.judge is None and needs_judge:
             self.judge = chess.engine.SimpleEngine.popen_uci(str(path("stockfish")))
             self.judge.configure({"Threads": 1, "Hash": 64})
+
+    def new_game(self) -> None:
+        """Fresh time budget and time strategy; both last one game."""
+        o = self.opts
+        self.ev = make_evaluator(o["evaluator"])
+        scale = float(o["cost_scale"])
+        self.patterns = {n: tuple(p) for n, p in calc_cfg()["patterns"].items()}
+        self.planned = {n: pattern_seconds(p, self.ev, scale) + Ledger(scale=scale).price_of("propose_candidates")
+                        for n, p in self.patterns.items()}
+        self.strategy = make_strategy(o["strategy"], float(o["budget_hours"]), float(o["expected_critical"]))
+        self.calc = Ledger(limit=float(o["budget_hours"]) * 3600, scale=scale)
+
+    def propose(self, line: list[chess.Move]) -> list[tuple[chess.Move, float]]:
+        """The human's intuition after `line`: its likeliest moves."""
+        sep = " " if " moves " in self.position_line else " moves "
+        _, cands = self.maia.query(self.position_line + sep + " ".join(m.uci() for m in line))
+        return [(chess.Move.from_uci(c.move), c.policy) for c in cands]
+
+    def calculate(self, cands: list[Candidate], pool: list[chess.Move], sampled: chess.Move):
+        """Max Calculation within the time strategy's allowance: (move, log fields)."""
+        ledger, before = self.calc, self.calc.seconds
+        hard = difficulty(cands[0].policy)
+        allowance = self.strategy.allowance(ledger.limit - ledger.seconds, hard)
+        size = self.opts["pattern"]
+        if size == "auto":
+            size = choose_pattern(allowance, self.planned)
+        # The intuitive choice: the move the player would have made, if it is a candidate.
+        intuitive = sampled if sampled in pool else pool[0]
+        info = {"difficulty": round(hard, 4), "allowance": round(allowance, 1), "pattern": size}
+        if size is None:
+            return intuitive, info
+        settings = Settings(self.opts["backup"], self.opts["forcing_replies"] == "true",
+                            self.opts["recaptures"] == "true", float(self.opts["margin"]),
+                            float(self.opts["error_rate"]), self.seed)
+        pattern = self.patterns[size]
+        if self.opts["forcing"] == "true":  # extra candidates widen the first step
+            pattern = (len(pool), *pattern[1:])
+        calc = MaxCalculation(self.ev, self.propose, settings, ledger)
+        try:
+            ledger.charge({"propose_candidates": 1})
+            res = calc.run(self.board, pool, intuitive, pattern)
+        except OutOfTime:
+            return intuitive, info | {"finished": False}
+        return res.move, info | {
+            "calc_seconds": round(ledger.seconds - before, 1), "leaves": res.leaves, "finished": res.finished,
+            "calc_scores": {m.uci(): round(v, 2) for m, v in res.scores.items()},
+            "max_held": ledger.max_held, "max_visualised": ledger.max_visualised}
 
     def judge_scores(self, moves: list[chess.Move]) -> dict[chess.Move, float]:
         nodes = int(self.opts["judge_nodes"])
@@ -157,7 +219,18 @@ class Hybrid:
         gap = None
         if scores and sampled in scores:
             gap = max(scores[m] for m in pool if m in scores) - scores[sampled]
-        if critical and len(pool) > 1:
+        extra_log = {}
+        if self.calc is not None and self.opts["decider"] == "calc":
+            try:
+                self.calc.charge_seconds(decision.human_seconds)
+            except OutOfTime:
+                critical = False
+            if critical and len(pool) > 1:
+                move, extra_log = self.calculate(cands, pool, sampled)
+            else:
+                move = sampled
+            extra_log["game_seconds"] = round(self.calc.seconds, 1)
+        elif critical and len(pool) > 1:
             if scores is None:
                 scores = self.judge_scores(pool)
             move = max((m for m in pool if m in scores), key=lambda m: scores[m])
@@ -171,7 +244,7 @@ class Hybrid:
                 "maia_values": [round(c.value, 3) for c in cands[:k]],
                 "maia_policy": [round(c.policy, 4) for c in cands[:k]],
                 "n_forcing": n_forcing, "played": move.uci(), "changed": move != sampled,
-                "secs": round(time.time() - t0, 3)}) + "\n")
+                **extra_log, "secs": round(time.time() - t0, 3)}) + "\n")
             self.log.flush()
         return move
 
@@ -196,6 +269,7 @@ class Hybrid:
                 print("readyok", flush=True)
             elif line == "ucinewgame":
                 self.board = chess.Board()
+                self.calc = None
             elif cmd == "position":
                 self.position_line = line
                 t = line.split()

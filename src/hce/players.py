@@ -78,6 +78,12 @@ def name(p: dict) -> str:
             bits.append(f"t{p['threshold']}")
         if p.get("forcing"):
             bits.append("forcing")
+        # Anything else that is set gets into the name, so no two designs share one.
+        rest = {k: v for k, v in p.items() if k not in ("kind", "elo", "k", "trigger", "threshold", "forcing")
+                and v is not None}
+        if rest.pop("decider", "judge") == "calc":
+            bits += ["calc", str(rest.pop("evaluator", "material")).split("/")[-1].removesuffix(".json")]
+        bits += [f"{k}_{str(v).lower()}" for k, v in sorted(rest.items())]
         return "hyb-" + "-".join(bits)
     raise ValueError(p)
 
