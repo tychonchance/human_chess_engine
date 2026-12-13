@@ -1,6 +1,6 @@
 # Rating measurement: depth-limited anchors and our own maximum-likelihood fit
 
-Status: proposed, awaiting Tycho's agreement, because it refines a settled decision in CLAUDE.md.
+Status: accepted by Tycho on 13 December 2026. It refines a settled decision in CLAUDE.md.
 
 Ratings stay anchored to Stockfish's `UCI_LimitStrength`/`UCI_Elo`, but three details differ from what CLAUDE.md implies.
 

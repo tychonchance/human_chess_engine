@@ -26,7 +26,7 @@ The plan takes the readings below; a different answer changes a config value, no
 | 2900 target | Read as FIDE classical: a gain of about 1,400 points over the human alone. Engine matches give CCRL-anchored Elo, and Maia's levels are Lichess blitz ratings; FIDE figures stay approximate until games against rated humans (Phase 6). | Rating scales differ and the gaps are not well calibrated. |
 | Pen, paper and a physical board | FIDE-rated play is the goal. Article 11.3.1 forbids notes and analysis on another board, so the final algorithm must run entirely in the head. Pen and paper are allowed as an intermediate trial, because few world-class memorisers are also strong players. | Determines what "competitive play" can mean. |
 | Cost constants | Deutsch's own (3 s per arithmetic operation, 1 s per memory recall), calibrated by timing trials in Phase 6. | Every comparison depends on them. |
-| Hardware | 2022 M2 MacBook, 16 GB, for Phases 0–5. Cloud only if a phase gate shows the need. | Keeps runs reproducible on one machine. |
+| Hardware | 2022 M2 MacBook, 16 GB, plus Modal for large runs from Phase 1 (ADR 0002). | Long local runs slow iteration. |
 
 ## Deutsch's design, as published
 
@@ -89,7 +89,7 @@ Four ledgers are kept apart:
 ### Elo measurement
 
 - The hybrid player (intuition model, trigger and algorithm) runs as one UCI engine with a human-time budget per game, enforced deterministically from the cost ledger.
-- Ratings are anchored to Stockfish's strength-limited mode, whose UCI\_Elo setting (1320–3190) is calibrated to the CCRL 40/4 list. A faster fixed-node ladder is calibrated against it once and used day to day.
+- Ratings are anchored to Stockfish's strength-limited mode, whose UCI\_Elo setting (1320–3190) is calibrated to the CCRL Blitz list (ADR 0001). A faster fixed-node ladder is calibrated against it once and used day to day.
 - Matches use a balanced opening book with colour-reversed pairs. Ratings carry 95% intervals; yes/no decisions use SPRT.
 - The headline frontier is Elo gained over the baseline against human-hours per game, one curve per design. A second frontier plots Elo against memorisation load.
 
