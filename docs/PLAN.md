@@ -145,6 +145,23 @@ Phase 0 measures how much any algorithm could add to a 1500 player who proposes 
 
 Phase 1 delivers the machinery every later phase uses (brief step 1). Python is fast enough because the hybrid player's trees hold dozens of positions, not millions; a compiled hot loop is added only if match throughput falls short.
 
+**Design decisions**, agreed with Tycho on 13 December 2026:
+
+| Topic | Decision |
+| --- | --- |
+| Opponent's replies | The three moves the human's own intuition finds likeliest. Adding checks and captures is an option to test, with its time charged. |
+| Scoring replies | Assume the opponent plays the best of them. Weighting by likelihood stays an option. |
+| Tree | Fixed patterns the human memorises, in three sizes: small (2 candidates × 2 replies), medium (3 × 3) and large (3 × 3 × 3, adding our follow-up). Going deeper when candidates are close is tested in Phase 4. |
+| Captures | Recaptures on the same square are followed before scoring. What this misses elsewhere on the board is measured. |
+| Close scores | Play the intuitive move unless another candidate wins by a margin, which is tuned and may be zero. |
+| Time | Only the total hours per game is a hard limit; once it is spent, the human plays by intuition. How time is divided is a factor to test: even, adaptive (more on harder choices, from the time left), or few but deep (40 minutes or more on the hardest moves). The time strategy is swappable and picks the pattern size. Strategies are compared in Phase 2 at equal total hours, alongside the trigger. |
+| Reporting | Results are given at 5 hours per game and, for information only, at 2 hours. The 2-hour figure never rules a design out: the first question is whether a human can run the algorithm in a reasonable time, and real games can last 8 hours. |
+| Opponent's clock | Calculation on the opponent's time is not counted. |
+| Mental load | Measured, not capped. |
+| Human mistakes | A switch injects arithmetic slips at a chosen rate, off by default. |
+| Data | Start with 1 million Lichess positions: 60% near 1500, 20% near 2200, 20% near 2600. Add more only if held-out results still improve with data. Keep 10 million fishtest positions. |
+| Compute | Large jobs may run on Modal, with their cost reported. Runs estimated at $10 or less start without asking; spending stops at $35 in any month. |
+
 **Work**
 
 1. **Hybrid player.** One UCI engine wrapping the intuition model, the critical-move trigger, Max Calculation and the cost ledger, each swappable from config.
@@ -161,8 +178,8 @@ Phase 1 delivers the machinery every later phase uses (brief step 1). Python is 
 - [ ] Incremental evaluation and single-move score changes equal full recomputation across 1 million random sequences, with zero mismatches.
 - [ ] With deep Stockfish judging the candidates, the hybrid player reproduces the Phase 0 ceiling within its interval.
 - [ ] Same seed and budget give identical moves and costs.
-- [ ] One config produces at least 5 million Lichess positions with labelled candidates and 10 million fishtest positions on the M2 in under 24 hours, with no game shared across splits.
-- [ ] A 2,000-game gauntlet of the hybrid player finishes in under 3 hours on the M2 and gives a rating within ±20 Elo at 95% confidence.
+- [ ] One config produces at least 1 million Lichess positions with labelled candidates and 10 million fishtest positions in under 24 hours, on the M2 or on Modal with the cost reported, with no game shared across splits.
+- [ ] A 2,000-game gauntlet of the hybrid player finishes in under 3 hours, on the M2 or on Modal with the cost reported, and gives a rating within ±20 Elo at 95% confidence.
 - [ ] The harness recovers a known gap: Stockfish at UCI\_Elo 1800 versus 2000 gives a gap whose 95% interval contains 200.
 - [ ] The cost meter reports, for any design: parameters, memorised values and digits, operations per evaluation and per move change, tree size, minutes per critical move and hours per game.
 - [ ] Every results table regenerates from raw logs.
@@ -350,7 +367,7 @@ Reaching Gate 5 should take about 15–17 weeks and 235–370 hours of MacBook t
 | Phase | Elapsed time | MacBook compute | Main compute driver |
 | --- | --- | --- | --- |
 | 0 — Ceiling study | 2 weeks | 40–60 h | Matches with deep Stockfish judging candidates at three ratings |
-| 1 — Engine, data, benchmarks | 3 weeks | 25–40 h | Downloading Lichess games and labelling about 5 million positions |
+| 1 — Engine, data, benchmarks | 3 weeks | 25–40 h | Downloading Lichess games and labelling about 1 million positions, mostly on Modal |
 | 2 — Linear baseline | 2 weeks | 20–40 h | Ablation matches |
 | 3 — Deutsch track | 4–6 weeks | 100–150 h | Data-scaling runs up to 50 million positions; matches at four ratings |
 | 4 — Comparison | 1 week | 20–30 h | Frontier matches with ±50% cost sensitivity |
@@ -358,7 +375,7 @@ Reaching Gate 5 should take about 15–17 weeks and 235–370 hours of MacBook t
 | 6 — Human trials | Open; starts after Gate 5 | Under 10 h | Volunteers' time and writing the manual |
 | **Total to Gate 5** | **15–17 weeks** | **235–370 h** |  |
 
-These figures need no cloud time before Phase 5. The 50-million-position run in Phase 3 is the one to watch: if it alone needs more than about 48 hours, that is the point to discuss earlier cloud use. Tycho's time: about 1–2 hours a week to start long runs and decide at each gate.
+These figures were drawn up for the MacBook alone; since ADR 0002, large runs may use Modal from Phase 1. The 50-million-position run in Phase 3 is the one to watch: estimate its cost before starting it. Tycho's time: about 1–2 hours a week to start long runs and decide at each gate.
 
 ## Risks and mitigations
 
