@@ -178,11 +178,11 @@ Phase 1 delivers the machinery every later phase uses (brief step 1). Python is 
 - [x] Incremental evaluation and single-move score changes equal full recomputation across 1 million random sequences, with zero mismatches. (13 December 2026: `python -m hce.check_incremental`, 3.5 million moves.)
 - [x] With deep Stockfish judging the candidates, the hybrid player reproduces the Phase 0 ceiling within its interval. (13 December 2026: 2906 ± 30 on Modal over 384 games; Phase 0 gave 2909 ± 29 on the Mac.)
 - [x] Same seed and budget give identical moves and costs. (13 December 2026: two runs on Modal, 36 games and 1,793 moves identical; `tests/repeat_check.py`.)
-- [ ] One config produces at least 1 million Lichess positions with labelled candidates and 10 million fishtest positions in under 24 hours, on the M2 or on Modal with the cost reported, with no game shared across splits.
-- [ ] A 2,000-game gauntlet of the hybrid player finishes in under 3 hours, on the M2 or on Modal with the cost reported, and gives a rating within ±20 Elo at 95% confidence.
-- [ ] The harness recovers a known gap: Stockfish at UCI\_Elo 1800 versus 2000 gives a gap whose 95% interval contains 200.
-- [ ] The cost meter reports, for any design: parameters, memorised values and digits, operations per evaluation and per move change, tree size, minutes per critical move and hours per game.
-- [ ] Every results table regenerates from raw logs.
+- [x] One config produces at least 1 million Lichess positions with labelled candidates and 10 million fishtest positions in under 24 hours, on the M2 or on Modal with the cost reported, with no game shared across splits. (13 December 2026: `config/data.toml`, under 6 hours on Modal including fixes and restarts, data hash 7ddcebcccfdb; no game or position in two splits.)
+- [x] A 2,000-game gauntlet of the hybrid player finishes in under 3 hours, on the M2 or on Modal with the cost reported, and gives a rating within ±20 Elo at 95% confidence. (13 December 2026: 2,016 games in 53 minutes on Modal, 1708 ± 15.)
+- [ ] The harness recovers a known gap: Stockfish at UCI\_Elo 1800 versus 2000 gives a gap whose 95% interval contains 200. (Not met: the gap measures 108 ± 16. Stockfish's labels are unevenly spaced, hence [ADR 0003](adr/0003-measured-rating-scale.md). See [phase1-results.md](phase1-results.md).)
+- [x] The cost meter reports, for any design: parameters, memorised values and digits, operations per evaluation and per move change, tree size, minutes per critical move and hours per game. (`python -m hce.meter`.)
+- [x] Every results table regenerates from raw logs. (`python -m hce.phase1`.)
 
 ## Phase 2 — Baseline A: tapered linear evaluator
 
