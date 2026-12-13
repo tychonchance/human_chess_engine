@@ -1,0 +1,77 @@
+[
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1320
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1320,
+   "tc": "10+0.1"
+  },
+  "pairs": 300,
+  "pairs_per_chunk": 15
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2300
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2300,
+   "tc": "10+0.1"
+  },
+  "pairs": 300,
+  "pairs_per_chunk": 15
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2900
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2900,
+   "tc": "10+0.1"
+  },
+  "pairs": 300,
+  "pairs_per_chunk": 15
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1800
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1800,
+   "tc": "60+0.6"
+  },
+  "pairs": 150,
+  "pairs_per_chunk": 6
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2900
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2900,
+   "tc": "60+0.6"
+  },
+  "pairs": 150,
+  "pairs_per_chunk": 6
+ }
+]
