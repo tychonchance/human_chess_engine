@@ -1,0 +1,24 @@
+# Human cost constants: the single source for every cost the cost meter charges.
+# Defaults are Deutsch's (arithmetic 3 s, recall 1 s); the rest are guesses from
+# docs/PLAN.md, to be calibrated by human trials in Phase 6. Headline numbers are
+# also reported with every constant at -50% and +50%.
+
+[seconds]
+propose_candidates = 30.0   # 2-3 moves by intuition (guess)
+list_forcing_moves = 20.0   # checks, captures, threats (guess)
+recall_value = 1.0          # one memorised value (Deutsch)
+add_subtract = 3.0          # small integers, accumulator update (Deutsch)
+multiply = 3.0              # weight x activation (Deutsch; likely more for multi-digit)
+compare_branch = 1.0        # clip at zero, threshold test (guess)
+bookkeeping = 2.0           # write/read a number, or hold it mentally (guess)
+make_unmake_move = 5.0      # one step along a line, on a board or visualised (guess)
+test_pattern = 2.0          # "is this pawn passed?" (guess)
+rule_trigger_cap = 30.0     # critical-move rule, charged every move, capped
+
+[errors]
+arithmetic_error_rate = 0.005  # per operation (guess)
+
+[budgets]
+# Minutes per critical move reported in the plan.
+minutes_per_critical_move = [5, 10, 30, 60]
+critical_moves_per_game = 24   # Deutsch's estimate, of 40 moves

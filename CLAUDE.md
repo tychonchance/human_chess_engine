@@ -41,7 +41,7 @@ Phase gates are Tycho's decisions. At each gate, present the evidence and stop; 
 ## Environment
 
 - **Machine:** Tycho's MacBook Air (M2, 16 GB). It is fanless, so long all-core runs throttle. Make long jobs resumable (append results per game, skip finished work on restart) and run them overnight.
-- **Stack:** Python 3.12, python-chess, PyTorch (MPS where it helps), NumPy. A pinned Stockfish release, Maia-3 through its UCI engine, fastchess or cutechess-cli for matches, Ordo for ratings. Add a compiled hot loop (Numba or Rust) only if match throughput falls short.
+- **Stack:** Python 3.12 in a virtual environment at `.venv` (built by `scripts/setup.sh` with uv from the pinned `requirements.lock`; never install into the system Python), python-chess, PyTorch (MPS where it helps), NumPy. A pinned Stockfish release, Maia-3 through its UCI engine, fastchess or cutechess-cli for matches, Ordo for ratings. Add a compiled hot loop (Numba or Rust) only if match throughput falls short.
 - **Cloud:** allowed after Phase 5, or earlier if training time becomes a barrier. Discuss with Tycho first; the likely first use is the Phase 3 data-scaling runs.
 
 ## Data
@@ -58,7 +58,7 @@ Phase gates are Tycho's decisions. At each gate, present the evidence and stop; 
 
 ## Licensing
 
-This repository is MIT-licensed. Stockfish (GPL-3.0) and Maia-3 (AGPL-3.0) are run as separate programs over UCI. Do not copy or modify their source in this repository.
+This repository is MIT-licensed. Stockfish (GPL-3.0) and Maia-3 (AGPL-3.0) are run as separate programs over UCI. Do not copy or modify their source in this repository. The one exception is `agpl/`: code there imports Maia-3, is licensed AGPL-3.0, and is still used by the MIT code only as a separate program over UCI (agreed by Tycho, 6 December 2026). Keep MIT code from importing anything in `agpl/`.
 
 ## Working conventions
 
