@@ -38,16 +38,14 @@ def gaps(run: str = RUN) -> list[dict]:
 def measured_scale(runs: tuple[str, ...] = RUNS) -> dict[str, dict]:
     """Every player of these runs rated together, with the anchors' labels ignored.
 
-    Only the average is taken from the labels: the whole scale is shifted so that
-    the CHAIN anchors' ratings have the same mean as their labels. Elo differences
-    then come from games alone; the absolute level is as uncertain as the labels.
-    Anchors playing on a clock are left out: they are different players.
+    Only one label is kept: sf2900 stays at 2900. It is the level that matters most
+    here, and the one where an anchor at fixed depth plays as well as the same
+    anchor on a clock, which is how Stockfish's labels were fitted. All other Elo
+    differences come from games alone. Anchors on a clock are left out: they are
+    different players.
     """
     pgns = [f for r in runs for f in sorted((RAW / r).glob("*__vs__*/chunk_*.pgn")) if "-tc" not in f.parent.name]
-    pin = f"sf{CHAIN[len(CHAIN) // 2]}"
-    est = fit(pgns, {pin: 0.0})
-    shift = sum(a - est[f"sf{a}"]["rating"] for a in CHAIN) / len(CHAIN)
-    return {n: e | {"rating": e["rating"] + shift} for n, e in est.items()}
+    return fit(pgns, {"sf2900": 2900.0})
 
 
 def main() -> None:
