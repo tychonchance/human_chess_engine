@@ -1,6 +1,6 @@
 # Handoff note: 13 December 2026
 
-Phase 1 is about a third built, on the branch `phase1/engine`. Nothing is running on the Mac or on Modal, and nothing is waiting on Tycho. The next job is the match runner for Modal.
+Phase 1 is partly built, on the branch `phase1/engine`. Nothing is running on the Mac or on Modal, and nothing is waiting on Tycho. The next job is the match runner for Modal.
 
 ## Where things stand
 
