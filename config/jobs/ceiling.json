@@ -1,0 +1,16 @@
+[
+ {
+  "type": "rate",
+  "run": "p1-ceiling-2",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "every"
+  },
+  "guess": 2900,
+  "target": 20,
+  "chunks": 8,
+  "max_games": 1000
+ }
+]

@@ -1,12 +1,14 @@
 """Download the pinned engines, tools and opening book into engines/.
 
 Each download is checked against the SHA-256 in config/engines.toml. Work that
-is already done is skipped, so re-running is cheap.
+is already done is skipped, so re-running is cheap. `--no-ordo` leaves out Ordo,
+which only cross-checks ratings and is built from source for macOS.
 """
 
 from __future__ import annotations
 
 import hashlib
+import platform
 import shutil
 import subprocess
 import sys
@@ -60,7 +62,7 @@ def main() -> None:
     cache = ENGINES / "downloads"
 
     for name in ("stockfish", "fastchess"):
-        c = cfg[name]
+        c = cfg[name][f"{platform.system().lower()}-{platform.machine()}"]
         binary = ROOT / c["binary"]
         if not binary.exists():
             archive = download(c["url"], c["sha256"], cache / Path(c["url"]).name)
@@ -70,7 +72,7 @@ def main() -> None:
 
     c = cfg["ordo"]
     binary = ROOT / c["binary"]
-    if not binary.exists():
+    if not binary.exists() and "--no-ordo" not in sys.argv:
         archive = download(c["url"], c["sha256"], cache / "ordo.tar.gz")
         with tempfile.TemporaryDirectory() as tmp:
             extract(archive, Path(tmp))

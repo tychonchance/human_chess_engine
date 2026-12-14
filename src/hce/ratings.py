@@ -1,7 +1,8 @@
 """Ratings from raw PGNs, anchored to Stockfish's UCI_Elo levels.
 
-Every Stockfish anchor `sf<elo>` is fixed at its nominal UCI_Elo, which defines
-the scale (Stockfish fits UCI_Elo to CCRL Blitz ratings). Other players' ratings
+Every Stockfish anchor `sf<elo>` is fixed at its measured rating from
+config/anchors.toml (ADR 0003): the gaps come from our own matches, and sf2900 is
+held at 2900. Margins leave out the scale's own uncertainty. Other players' ratings
 are the maximum-likelihood fit of the logistic Elo model, with a draw counted as
 half a point. The 95% margin uses a sandwich (robust) variance clustered by game
 pair: both games of a colour-reversed pair share an opening, so they are not
@@ -19,15 +20,34 @@ import math
 import re
 import subprocess
 import tempfile
-from collections import defaultdict
+import tomllib
+from functools import cache
 from pathlib import Path
 
 import numpy as np
 
-from .config import path
+from .config import ROOT, path
 
 ANCHOR = re.compile(r"^sf(\d+)$")
 K = math.log(10) / 400
+
+
+@cache
+def anchor_table() -> tuple[list[int], list[float]]:
+    rows = tomllib.loads((ROOT / "config/anchors.toml").read_text())["rating"]
+    labels = sorted(int(k) for k in rows)
+    return labels, [float(rows[str(a)]) for a in labels]
+
+
+def anchor_rating(label: int) -> float:
+    """The measured rating of an anchor; between measured anchors, interpolated."""
+    return float(np.interp(label, *anchor_table()))
+
+
+def label_ratings(pgns: list[Path]) -> dict[str, float]:
+    """Anchors at their labels, as in Phase 0's published tables."""
+    names = {n for g in read_games(pgns) for n in g[:2]}
+    return {n: float(m[1]) for n in names if (m := ANCHOR.match(n))}
 
 
 def read_games(pgns: list[Path]) -> list[tuple[str, str, float, tuple[str, str]]]:
@@ -65,13 +85,13 @@ def score_table(pgns: list[Path]) -> dict[tuple[str, str], list[float]]:
 def fit(pgns: list[Path], anchors: dict[str, float] | None = None, iters: int = 100) -> dict[str, dict]:
     """Maximum-likelihood ratings with clustered 95% margins.
 
-    Anchors default to every `sf<elo>` player at its nominal rating. Players with
+    Anchors default to every `sf<elo>` player at its measured rating. Players with
     all wins or all losses are clamped at 800 points beyond their opponents.
     """
     games = read_games(pgns)
     names = sorted({g[0] for g in games} | {g[1] for g in games})
     if anchors is None:
-        anchors = {n: float(ANCHOR.match(n).group(1)) for n in names if ANCHOR.match(n)}
+        anchors = {n: anchor_rating(int(m[1])) for n in names if (m := ANCHOR.match(n))}
     if not anchors:
         raise ValueError("no anchors among players")
     free = [n for n in names if n not in anchors]
@@ -158,7 +178,7 @@ def ordo_points(pgns: list[Path]) -> dict[str, float]:
     """Ordo's point estimates (no simulation), for cross-checking `fit`."""
     games = read_games(pgns)
     names = {g[0] for g in games} | {g[1] for g in games}
-    anchors = {n: float(ANCHOR.match(n).group(1)) for n in names if ANCHOR.match(n)}
+    anchors = {n: anchor_rating(int(m[1])) for n in names if (m := ANCHOR.match(n))}
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         combined = tmp / "all.pgn"

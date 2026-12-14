@@ -1,0 +1,122 @@
+[
+ {
+  "type": "match",
+  "run": "p1-repeat-a",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "evaluator": "material",
+   "strategy": "even"
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 300
+  },
+  "pairs": 6,
+  "pairs_per_chunk": 6
+ },
+ {
+  "type": "match",
+  "run": "p1-repeat-a",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "evaluator": "material",
+   "strategy": "adaptive"
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 300
+  },
+  "pairs": 6,
+  "pairs_per_chunk": 6
+ },
+ {
+  "type": "match",
+  "run": "p1-repeat-a",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "evaluator": "material",
+   "strategy": "few-deep"
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 300
+  },
+  "pairs": 6,
+  "pairs_per_chunk": 6
+ },
+ {
+  "type": "match",
+  "run": "p1-repeat-b",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "evaluator": "material",
+   "strategy": "even"
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 300
+  },
+  "pairs": 6,
+  "pairs_per_chunk": 6
+ },
+ {
+  "type": "match",
+  "run": "p1-repeat-b",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "evaluator": "material",
+   "strategy": "adaptive"
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 300
+  },
+  "pairs": 6,
+  "pairs_per_chunk": 6
+ },
+ {
+  "type": "match",
+  "run": "p1-repeat-b",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "evaluator": "material",
+   "strategy": "few-deep"
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 300
+  },
+  "pairs": 6,
+  "pairs_per_chunk": 6
+ }
+]

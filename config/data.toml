@@ -1,0 +1,42 @@
+# The Phase 1 datasets (docs/PLAN.md, Phase 1). One file defines both.
+
+seed = 20261213
+
+[splits]            # percent of games; a game's split comes from a hash of its id
+val = 5
+test = 5            # the rest is training data
+
+[lichess]
+months = ["2026-07", "2026-08", "2026-09", "2026-10"]   # streamed, never stored
+shard_positions = 5000
+
+[lichess.ratings.1500]
+positions = 600_000
+window = 50         # both players within this distance of the rating
+per_game = 1
+[lichess.ratings.2200]
+positions = 200_000
+window = 50
+per_game = 2
+[lichess.ratings.2600]
+positions = 200_000
+window = 100
+per_game = 4
+
+[label]
+candidates = 5      # moves kept from the intuition model, with probabilities
+score = 3           # candidates scored by Stockfish, as separate lines
+depth = 14          # fixed depth, so labels do not depend on the machine
+max_nodes = 50_000_000  # about 300 times the average; stops rare searches that never end
+
+[fishtest]
+positions = 10_000_000
+per_game = 10
+games_per_file = 25_000
+min_ply_after_book = 2
+max_abs_cp = 3000
+# Dates after 2025-02-24, when mate scores and castling suffixes are reliable.
+# The parser still drops mate scores and tolerates missing suffixes.
+from = "25-03-01"
+to = "26-12-01"
+every_days = 14

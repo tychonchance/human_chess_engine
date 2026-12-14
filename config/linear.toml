@@ -1,0 +1,24 @@
+# Designs of the linear evaluator (hce.linear), trained by `python -m hce.train linear
+# weights/NAME.json`. Each design changes the base.
+#   blend    taper: middlegame and endgame totals, blended by the root's phase
+#            stage: three tables, one chosen at the root; one total, no multiplication
+#   squares  full: one value per piece and mirrored square
+#            rank and file: piece value + rank value + file value
+#   groups   positional feature groups of hce.features
+#   grain    centipawns in one memorised unit: 10 gives mostly one- and two-digit values
+
+[base]
+blend = "taper"
+squares = "full"
+groups = ["mobility", "pawns", "king", "threats", "specifics", "tempo"]
+grain = 1
+
+[designs]
+p2-full = {}
+p2-split = {squares = "rank and file"}
+p2-stage = {blend = "stage"}
+p2-stage-split = {blend = "stage", squares = "rank and file"}
+p2-stage-split10 = {blend = "stage", squares = "rank and file", grain = 10}
+p2-squares = {groups = []}
+p2-stage-squares = {blend = "stage", groups = []}
+p2-stage-squares10 = {blend = "stage", groups = [], grain = 10}

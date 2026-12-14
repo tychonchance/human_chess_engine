@@ -26,7 +26,7 @@ The plan takes the readings below; a different answer changes a config value, no
 | 2900 target | Read as FIDE classical: a gain of about 1,400 points over the human alone. Engine matches give CCRL-anchored Elo, and Maia's levels are Lichess blitz ratings; FIDE figures stay approximate until games against rated humans (Phase 6). | Rating scales differ and the gaps are not well calibrated. |
 | Pen, paper and a physical board | FIDE-rated play is the goal. Article 11.3.1 forbids notes and analysis on another board, so the final algorithm must run entirely in the head. Pen and paper are allowed as an intermediate trial, because few world-class memorisers are also strong players. | Determines what "competitive play" can mean. |
 | Cost constants | Deutsch's own (3 s per arithmetic operation, 1 s per memory recall), calibrated by timing trials in Phase 6. | Every comparison depends on them. |
-| Hardware | 2022 M2 MacBook, 16 GB, for Phases 0–5. Cloud only if a phase gate shows the need. | Keeps runs reproducible on one machine. |
+| Hardware | 2022 M2 MacBook, 16 GB, plus Modal for large runs from Phase 1 (ADR 0002). | Long local runs slow iteration. |
 
 ## Deutsch's design, as published
 
@@ -89,7 +89,7 @@ Four ledgers are kept apart:
 ### Elo measurement
 
 - The hybrid player (intuition model, trigger and algorithm) runs as one UCI engine with a human-time budget per game, enforced deterministically from the cost ledger.
-- Ratings are anchored to Stockfish's strength-limited mode, whose UCI\_Elo setting (1320–3190) is calibrated to the CCRL 40/4 list. A faster fixed-node ladder is calibrated against it once and used day to day.
+- Ratings use Stockfish's strength-limited mode (UCI\_Elo 1320–3190) as anchors. The gaps between anchors are measured in our own matches, and only the 2900 level is held at its label, which refers to the CCRL Blitz list (ADRs 0001 and 0003). A faster fixed-node ladder is calibrated against it once and used day to day.
 - Matches use a balanced opening book with colour-reversed pairs. Ratings carry 95% intervals; yes/no decisions use SPRT.
 - The headline frontier is Elo gained over the baseline against human-hours per game, one curve per design. A second frontier plots Elo against memorisation load.
 
@@ -145,6 +145,23 @@ Phase 0 measures how much any algorithm could add to a 1500 player who proposes 
 
 Phase 1 delivers the machinery every later phase uses (brief step 1). Python is fast enough because the hybrid player's trees hold dozens of positions, not millions; a compiled hot loop is added only if match throughput falls short.
 
+**Design decisions**, agreed with Tycho on 13 December 2026:
+
+| Topic | Decision |
+| --- | --- |
+| Opponent's replies | The three moves the human's own intuition finds likeliest. Adding checks and captures is an option to test, with its time charged. |
+| Scoring replies | Assume the opponent plays the best of them. Weighting by likelihood stays an option. |
+| Tree | Fixed patterns the human memorises, in three sizes: small (2 candidates × 2 replies), medium (3 × 3) and large (3 × 3 × 3, adding our follow-up). Going deeper when candidates are close is tested in Phase 4. |
+| Captures | Recaptures on the same square are followed before scoring. What this misses elsewhere on the board is measured. |
+| Close scores | Play the intuitive move unless another candidate wins by a margin, which is tuned and may be zero. |
+| Time | Only the total hours per game is a hard limit; once it is spent, the human plays by intuition. How time is divided is a factor to test: even, adaptive (more on harder choices, from the time left), or few but deep (40 minutes or more on the hardest moves). The time strategy is swappable and picks the pattern size. Strategies are compared in Phase 2 at equal total hours, alongside the trigger. |
+| Reporting | Results are given at 5 hours per game and, for information only, at 2 hours. The 2-hour figure never rules a design out: the first question is whether a human can run the algorithm in a reasonable time, and real games can last 8 hours. |
+| Opponent's clock | Calculation on the opponent's time is not counted. |
+| Mental load | Measured, not capped. |
+| Human mistakes | A switch injects arithmetic slips at a chosen rate, off by default. |
+| Data | Start with 1 million Lichess positions: 60% near 1500, 20% near 2200, 20% near 2600. Add more only if held-out results still improve with data. Keep 10 million fishtest positions. |
+| Compute | Large jobs may run on Modal, with their cost reported. Runs estimated at $10 or less start without asking; spending stops at $35 in any month. |
+
 **Work**
 
 1. **Hybrid player.** One UCI engine wrapping the intuition model, the critical-move trigger, Max Calculation and the cost ledger, each swappable from config.
@@ -158,14 +175,14 @@ Phase 1 delivers the machinery every later phase uses (brief step 1). Python is 
 
 **Acceptance criteria**
 
-- [ ] Incremental evaluation and single-move score changes equal full recomputation across 1 million random sequences, with zero mismatches.
-- [ ] With deep Stockfish judging the candidates, the hybrid player reproduces the Phase 0 ceiling within its interval.
-- [ ] Same seed and budget give identical moves and costs.
-- [ ] One config produces at least 5 million Lichess positions with labelled candidates and 10 million fishtest positions on the M2 in under 24 hours, with no game shared across splits.
-- [ ] A 2,000-game gauntlet of the hybrid player finishes in under 3 hours on the M2 and gives a rating within ±20 Elo at 95% confidence.
-- [ ] The harness recovers a known gap: Stockfish at UCI\_Elo 1800 versus 2000 gives a gap whose 95% interval contains 200.
-- [ ] The cost meter reports, for any design: parameters, memorised values and digits, operations per evaluation and per move change, tree size, minutes per critical move and hours per game.
-- [ ] Every results table regenerates from raw logs.
+- [x] Incremental evaluation and single-move score changes equal full recomputation across 1 million random sequences, with zero mismatches. (13 December 2026: `python -m hce.check_incremental`, 3.5 million moves.)
+- [x] With deep Stockfish judging the candidates, the hybrid player reproduces the Phase 0 ceiling within its interval. (13 December 2026: 2906 ± 30 on Modal over 384 games; Phase 0 gave 2909 ± 29 on the Mac.)
+- [x] Same seed and budget give identical moves and costs. (13 December 2026: two runs on Modal, 36 games and 1,793 moves identical; `tests/repeat_check.py`.)
+- [x] One config produces at least 1 million Lichess positions with labelled candidates and 10 million fishtest positions in under 24 hours, on the M2 or on Modal with the cost reported, with no game shared across splits. (13 December 2026: `config/data.toml`, under 6 hours on Modal including fixes and restarts, data hash 7ddcebcccfdb; no game or position in two splits.)
+- [x] A 2,000-game gauntlet of the hybrid player finishes in under 3 hours, on the M2 or on Modal with the cost reported, and gives a rating within ±20 Elo at 95% confidence. (13 December 2026: 2,016 games in 53 minutes on Modal, 1708 ± 15.)
+- [ ] The harness recovers a known gap: Stockfish at UCI\_Elo 1800 versus 2000 gives a gap whose 95% interval contains 200. (Not met: the gap measures 108 ± 16. Stockfish's labels are unevenly spaced, hence [ADR 0003](adr/0003-measured-rating-scale.md). See [phase1-results.md](phase1-results.md).)
+- [x] The cost meter reports, for any design: parameters, memorised values and digits, operations per evaluation and per move change, tree size, minutes per critical move and hours per game. (`python -m hce.meter`.)
+- [x] Every results table regenerates from raw logs. (`python -m hce.phase1`.)
 
 ## Phase 2 — Baseline A: tapered linear evaluator
 
@@ -350,7 +367,7 @@ Reaching Gate 5 should take about 15–17 weeks and 235–370 hours of MacBook t
 | Phase | Elapsed time | MacBook compute | Main compute driver |
 | --- | --- | --- | --- |
 | 0 — Ceiling study | 2 weeks | 40–60 h | Matches with deep Stockfish judging candidates at three ratings |
-| 1 — Engine, data, benchmarks | 3 weeks | 25–40 h | Downloading Lichess games and labelling about 5 million positions |
+| 1 — Engine, data, benchmarks | 3 weeks | 25–40 h | Downloading Lichess games and labelling about 1 million positions, mostly on Modal |
 | 2 — Linear baseline | 2 weeks | 20–40 h | Ablation matches |
 | 3 — Deutsch track | 4–6 weeks | 100–150 h | Data-scaling runs up to 50 million positions; matches at four ratings |
 | 4 — Comparison | 1 week | 20–30 h | Frontier matches with ±50% cost sensitivity |
@@ -358,7 +375,7 @@ Reaching Gate 5 should take about 15–17 weeks and 235–370 hours of MacBook t
 | 6 — Human trials | Open; starts after Gate 5 | Under 10 h | Volunteers' time and writing the manual |
 | **Total to Gate 5** | **15–17 weeks** | **235–370 h** |  |
 
-These figures need no cloud time before Phase 5. The 50-million-position run in Phase 3 is the one to watch: if it alone needs more than about 48 hours, that is the point to discuss earlier cloud use. Tycho's time: about 1–2 hours a week to start long runs and decide at each gate.
+These figures were drawn up for the MacBook alone; since ADR 0002, large runs may use Modal from Phase 1. The 50-million-position run in Phase 3 is the one to watch: estimate its cost before starting it. Tycho's time: about 1–2 hours a week to start long runs and decide at each gate.
 
 ## Risks and mitigations
 

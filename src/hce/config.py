@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import platform
 import subprocess
+import sys
 import tomllib
 from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VENV_BIN = ROOT / ".venv" / "bin"
+VENV_BIN = Path(sys.executable).parent  # .venv/bin, or the image's own on Modal
+PLATFORM = f"{platform.system().lower()}-{platform.machine()}"
 RESULTS = ROOT / "results"
 RAW = RESULTS / "raw"
 
@@ -28,10 +32,13 @@ def costs_cfg() -> dict:
 def path(key: str) -> Path:
     """Absolute path of a pinned binary or book, e.g. path('stockfish')."""
     c = engines_cfg()[key]
+    c = c.get(PLATFORM, c)
     return ROOT / (c.get("binary") or c["file"])
 
 
 def git_commit() -> str:
+    if os.environ.get("HCE_COMMIT"):  # set on Modal, where there is no repository
+        return os.environ["HCE_COMMIT"]
     try:
         sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
                              text=True, check=True).stdout.strip()

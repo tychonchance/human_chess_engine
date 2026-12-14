@@ -17,7 +17,6 @@ import json
 import random
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from pathlib import Path
 
 import chess
 import chess.engine
@@ -26,6 +25,7 @@ import numpy as np
 
 from .config import ROOT, path, stable_hash
 from .hybrid import MaiaClient, forcing_moves
+from .io import atomic_write_text, read_jsonl
 
 MONTH = "2026-10"
 URL = f"https://database.lichess.org/standard/lichess_db_standard_rated_{MONTH}.pgn.zst"
@@ -96,12 +96,10 @@ def extract() -> None:
                                 "event": event, "ply": ply, "fen": board.fen(),
                                 "history": [m.uci() for m in moves[:ply]], "played": moves[ply].uci()})
     for r, rows in out.items():
-        with (DATA / f"positions_{r}.jsonl").open("w") as f:
-            for row in rows:
-                f.write(json.dumps(row) + "\n")
+        atomic_write_text(DATA / f"positions_{r}.jsonl", "".join(json.dumps(row) + "\n" for row in rows))
         print(f"{r}: {len(rows)} positions")
     meta = {"url": URL, "games_read": n, "seed": SEED, "targets": TARGETS, "per_rating": PER_RATING}
-    (DATA / "extract_meta.json").write_text(json.dumps(meta, indent=1))
+    atomic_write_text(DATA / "extract_meta.json", json.dumps(meta, indent=1))
 
 
 def _cp(score: chess.engine.PovScore, turn: bool) -> int:
@@ -142,7 +140,7 @@ def label(workers: int = 2) -> None:
         rows = [json.loads(l) for l in (DATA / f"positions_{r}.jsonl").open()][:10_000]
         for w in range(workers):
             out = DATA / f"labels_{r}_{w}.jsonl"
-            done = {json.loads(l)["game"] for l in out.open()} if out.exists() else set()
+            done = {row["game"] for row in read_jsonl(out)}
             todo = [row for row in rows[w::workers] if row["game"] not in done]
             if todo:
                 tasks.append((r, todo, out))
@@ -155,7 +153,8 @@ def report() -> dict:
     """Recall@k: share of positions whose top-k holds a move within 30 cp of the best."""
     result = {}
     for r in TARGETS:
-        rows = [json.loads(l) for f in sorted(DATA.glob(f"labels_{r}_*.jsonl")) for l in f.open()]
+        # One row per game, even if a crash made a shard repeat one.
+        rows = list({x["game"]: x for f in sorted(DATA.glob(f"labels_{r}_*.jsonl")) for x in read_jsonl(f)}.values())
         if not rows:
             continue
         table = {}

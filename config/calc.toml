@@ -1,0 +1,24 @@
+# Max Calculation: the patterns a human memorises and how game time is divided.
+# Agreed with Tycho on 13 December 2026 (docs/PLAN.md, Phase 1). Starting values;
+# later phases tune them.
+
+[patterns]
+# Moves considered at each step: our candidates, their replies, our follow-ups.
+small = [2, 2]
+medium = [3, 3]
+large = [3, 3, 3]
+
+[time]
+budget_hours = 5.0          # hard limit per game (Gate 5); 2.0 is also reported
+expected_critical = 34      # per game, own-sense trigger at 1500 (Phase 0 logs)
+min_expected_left = 6       # never plan as if fewer critical moves remained
+
+[time.adaptive]
+# Share of the even allowance, by difficulty 0 (easiest critical move) to 1.
+min_share = 0.0
+max_share = 1.7          # averages about 1 over the 1500 player's critical moves
+
+[time.few_deep]
+# Calculate only when difficulty is at least this, for at least this long.
+min_difficulty = 0.7        # about 7 moves a game at 1500 (Phase 0 logs)
+minutes = 40.0
