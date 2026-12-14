@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import players
-from .config import PLATFORM, RAW, ROOT, path, provenance
+from .config import PLATFORM, RAW, ROOT, path, provenance, stable_hash
 from .io import append_jsonl, atomic_write_text, read_jsonl
 
 
@@ -37,7 +37,10 @@ class MatchSpec:
 
     @property
     def dir(self) -> Path:
-        return RAW / self.run / f"{players.name(self.a)}__vs__{players.name(self.b)}"
+        names = [players.name(self.a), players.name(self.b)]
+        if len("__vs__".join(names)) > 240:  # file systems allow 255
+            names = [f"{n[:100]}~{stable_hash(n)[:12]}" for n in names]
+        return RAW / self.run / "__vs__".join(names)
 
     def spec(self) -> dict:
         return {"a": self.a, "b": self.b, "maxmoves": self.maxmoves,
