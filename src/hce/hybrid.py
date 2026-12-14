@@ -8,6 +8,8 @@ played. On a critical move the `decider` option says who chooses between the
 top-k candidates (plus forcing moves if enabled):
 
     judge   a deep Stockfish, the perfect judge that measures the ceiling
+    first   the candidate that came to mind first: no calculation at all, the
+            control that shows what the calculation itself adds
     calc    Max Calculation (hce.calc) with a memorised evaluator, its time
             divided by a time strategy (hce.timing) and charged to the cost
             ledger. When the game's hours run out, intuition plays on.
@@ -52,6 +54,7 @@ OPTIONS = {  # name: (type, default)
     "pattern": ("string", "auto"),  # or a fixed size, for tests of one size
     "backup": ("string", "best"), "forcing_replies": ("check", "false"),
     "recaptures": ("check", "true"), "margin": ("string", "0"),
+    "order": ("string", "none"),  # e.g. "20/60": see hce.calc.Settings
     "error_rate": ("string", "0"), "cost_scale": ("string", "1"),
 }
 
@@ -134,7 +137,7 @@ class Hybrid:
     def ensure_started(self) -> None:
         if self.maia is None:
             shared, elo = os.environ.get("HCE_MAIA_SOCKET"), int(self.opts["elo"])
-            self.shared = bool(shared) and self.opts["decider"] == "calc" and self.opts["trigger"] != "maiavalue"
+            self.shared = bool(shared) and self.opts["decider"] in ("calc", "first") and self.opts["trigger"] in ("every", "policy", "rule")
             self.maia = SharedMaia(shared, elo, self.seed) if self.shared else MaiaClient(elo, self.seed)
         if self.opts["decider"] == "calc" and self.calc is None:
             self.new_game()
@@ -188,7 +191,8 @@ class Hybrid:
             return intuitive, info
         settings = Settings(self.opts["backup"], self.opts["forcing_replies"] == "true",
                             self.opts["recaptures"] == "true", float(self.opts["margin"]),
-                            float(self.opts["error_rate"]), self.seed)
+                            float(self.opts["error_rate"]), self.seed,
+                            order=() if self.opts["order"] == "none" else tuple(map(float, self.opts["order"].split("/"))))
         pattern = self.patterns[size]
         if self.opts["forcing"] == "true":  # extra candidates widen the first step
             pattern = (len(pool), *pattern[1:])
@@ -249,6 +253,8 @@ class Hybrid:
             else:
                 move = sampled
             extra_log["game_seconds"] = round(self.calc.seconds, 1)
+        elif critical and self.opts["decider"] == "first":
+            move = pool[0]
         elif critical and len(pool) > 1:
             if scores is None:
                 scores = self.judge_scores(pool)

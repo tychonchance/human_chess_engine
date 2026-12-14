@@ -33,7 +33,8 @@ HISTORY = 8  # positions the model sees
 def can_share(p: dict) -> bool:
     """Players whose intuition can come from the shared server: it gives move
     probabilities, not the value head's scores."""
-    return p["kind"] == "hybrid" and p.get("decider") == "calc" and p.get("trigger") != "maiavalue"
+    return p["kind"] == "hybrid" and p.get("decider") in ("calc", "first") \
+        and p.get("trigger") in ("every", "policy", "rule")
 
 
 @contextmanager

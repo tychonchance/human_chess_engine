@@ -1,0 +1,109 @@
+[
+ {
+  "type": "rate",
+  "run": "p2-explore",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "first"
+  },
+  "guess": 1600,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "adaptive",
+   "evaluator": "weights/p2-trial-stage.json"
+  },
+  "guess": 1800,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "adaptive",
+   "evaluator": "weights/p2-trial-stage.json",
+   "order": "20/60"
+  },
+  "guess": 1800,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "adaptive",
+   "evaluator": "weights/p2-trial-full.json"
+  },
+  "guess": 1800,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "adaptive",
+   "evaluator": "weights/tapered-p1.json"
+  },
+  "guess": 1700,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "adaptive",
+   "evaluator": "material"
+  },
+  "guess": 1650,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ }
+]

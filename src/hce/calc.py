@@ -42,6 +42,10 @@ class Settings:
     recaptures: bool = True
     prune: bool = True
     margin: float = 0.0             # centipawns
+    # Centipawns by which the second, third, ... candidate to come to mind must beat
+    # the first. Given, it replaces the margin, and the first candidate is the
+    # intuitive move.
+    order: tuple[float, ...] = ()
     error_rate: float = 0.0         # chance that one arithmetic step goes wrong
     seed: int = 0
 
@@ -93,17 +97,21 @@ class MaxCalculation:
         self.root, self.us = board.copy(), board.turn
         self.pattern = pattern
         self._pruning = self.s.prune and self.s.backup == "best"
+        head = {m: 0.0 if m == intuitive else self.s.margin for m in pool}  # head start given to the others' rivals
+        if self.s.order:
+            intuitive = pool[0]
+            head = dict(zip(pool, (0.0, *self.s.order, *[self.s.order[-1]] * len(pool))))
         scores: dict[chess.Move, float] = {}
         try:
             state = self.ev.start(self.root)
             floor = -INF  # what a candidate must beat to be chosen
             for m in [intuitive] + [m for m in pool if m != intuitive]:
-                scores[m] = self._child(self.root, state, 0, m, [], 1, floor if self._pruning else -INF, INF)
-                floor = max(floor, scores[m] + (self.s.margin if m == intuitive else 0))
+                scores[m] = self._child(self.root, state, 0, m, [], 1, floor + head[m] if self._pruning else -INF, INF)
+                floor = max(floor, scores[m] - head[m])
         except OutOfTime:
             return Result(intuitive, scores, self.leaves, finished=False)
-        best = max(pool, key=lambda m: scores[m])  # first of equals: the likelier move
-        move = best if scores[best] - scores[intuitive] > self.s.margin else intuitive
+        best = max(pool, key=lambda m: scores[m] - head[m])  # first of equals: the likelier move
+        move = best if scores[best] - head[best] > scores[intuitive] - head[intuitive] else intuitive
         return Result(move, scores, self.leaves)
 
     # Scores below are in centipawns from the point of view of the root's mover. A

@@ -142,3 +142,14 @@ def test_pruning_never_changes_the_choice():
             assert got[0][0] == got[1][0]
             saved += got[1][1] - got[0][1]
     assert saved > 0
+
+
+def test_order_gives_the_first_candidate_a_head_start():
+    board = chess.Board("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1")
+    quiet, takes = chess.Move.from_uci("e1e2"), chess.Move.from_uci("e4d5")
+
+    def choose(order, prune):
+        return MaxCalculation(Material(), lambda line: [(chess.Move.from_uci("e8e7"), 1.0)],
+                              Settings(order=order, prune=prune), Ledger()).run(board, [quiet, takes], takes, (2, 1)).move
+    for prune in (True, False):
+        assert choose((50,), prune) == takes and choose((150,), prune) == quiet
