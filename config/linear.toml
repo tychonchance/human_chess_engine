@@ -36,12 +36,12 @@ p2-add = {learn = "deep", limit = 200}
 p2-add10 = {learn = "deep", limit = 200, blend = "stage", squares = "rank and file", grain = 10}
 p2-add-lean10 = {learn = "deep", limit = 200, blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "pawns", "threats"]}
 
-# Ablations: the lead design without one feature group, and with squares only.
-p2-no-mobility = {blend = "stage", squares = "rank and file", grain = 10, groups = ["pawns", "king", "threats", "specifics", "tempo"]}
-p2-no-pawns = {blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "king", "threats", "specifics", "tempo"]}
-p2-no-king = {blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "pawns", "threats", "specifics", "tempo"]}
-p2-no-threats = {blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "pawns", "king", "specifics", "tempo"]}
-p2-no-specifics = {blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "pawns", "king", "threats", "tempo"]}
-p2-no-tempo = {blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "pawns", "king", "threats", "specifics"]}
-p2-only-squares = {blend = "stage", squares = "rank and file", grain = 10, groups = []}
-p2-only-threats = {blend = "stage", squares = "rank and file", grain = 10, groups = ["threats", "tempo"]}
+# Ablations: p2-add without one feature group, with squares only, and in floating point.
+p2-add-no-mobility = {learn = "deep", limit = 200, groups = ["pawns", "king", "threats", "specifics", "tempo"]}
+p2-add-no-pawns = {learn = "deep", limit = 200, groups = ["mobility", "king", "threats", "specifics", "tempo"]}
+p2-add-no-king = {learn = "deep", limit = 200, groups = ["mobility", "pawns", "threats", "specifics", "tempo"]}
+p2-add-no-threats = {learn = "deep", limit = 200, groups = ["mobility", "pawns", "king", "specifics", "tempo"]}
+p2-add-no-specifics = {learn = "deep", limit = 200, groups = ["mobility", "pawns", "king", "threats", "tempo"]}
+p2-add-no-tempo = {learn = "deep", limit = 200, groups = ["mobility", "pawns", "king", "threats", "specifics"]}
+p2-add-only-squares = {learn = "deep", limit = 200, groups = []}
+p2-add-float = {learn = "deep", limit = 200, grain = 0.01}
