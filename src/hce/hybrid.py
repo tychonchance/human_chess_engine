@@ -52,6 +52,7 @@ OPTIONS = {  # name: (type, default)
     "strategy": ("string", "even"), "budget_hours": ("string", str(calc_cfg()["time"]["budget_hours"])),
     "expected_critical": ("string", str(calc_cfg()["time"]["expected_critical"])),
     "pattern": ("string", "auto"),  # or a fixed size, for tests of one size
+    "patterns": ("string", "config"),  # sizes to choose from: config/calc.toml, or such as "2x2/2x3x2"
     "backup": ("string", "best"), "forcing_replies": ("check", "false"),
     "captures": ("string", "recaptures"),  # or settle, or none: see hce.calc
     "margin": ("string", "0"),
@@ -153,7 +154,8 @@ class Hybrid:
         o = self.opts
         self.ev = make_evaluator(o["evaluator"])
         scale = float(o["cost_scale"])
-        self.patterns = {n: tuple(p) for n, p in calc_cfg()["patterns"].items()}
+        self.patterns = {n: tuple(p) for n, p in calc_cfg()["patterns"].items()} if o["patterns"] == "config" \
+            else {n: tuple(map(int, n.split("x"))) for n in o["patterns"].split("/")}
         self.planned = {n: pattern_seconds(p, self.ev, scale, o["captures"]) + Ledger(scale=scale).price_of("propose_candidates")
                         for n, p in self.patterns.items()}
         self.strategy = make_strategy(o["strategy"], float(o["budget_hours"]), float(o["expected_critical"]))
