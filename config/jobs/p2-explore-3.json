@@ -1,0 +1,125 @@
+[
+ {
+  "type": "rate",
+  "run": "p2-explore-3",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "adaptive",
+   "evaluator": "weights/p2-trial-stage.json",
+   "order": "20/60"
+  },
+  "guess": 1780,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore-3",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "even",
+   "budget_hours": 200,
+   "pattern": "medium",
+   "evaluator": "weights/p2-trial-stage.json"
+  },
+  "guess": 1800,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore-3",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "even",
+   "budget_hours": 200,
+   "pattern": "medium",
+   "evaluator": "weights/p2-trial-stage.json",
+   "order": "20/60"
+  },
+  "guess": 1850,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore-3",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "even",
+   "budget_hours": 200,
+   "pattern": "medium",
+   "evaluator": "weights/p2-trial-full.json",
+   "order": "20/60"
+  },
+  "guess": 1850,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore-3",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "even",
+   "budget_hours": 200,
+   "pattern": "medium",
+   "evaluator": "material",
+   "order": "20/60"
+  },
+  "guess": 1800,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore-3",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "even",
+   "budget_hours": 200,
+   "pattern": "large",
+   "evaluator": "weights/p2-trial-stage.json",
+   "order": "20/60"
+  },
+  "guess": 1900,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ }
+]

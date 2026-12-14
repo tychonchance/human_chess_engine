@@ -185,7 +185,8 @@ class Hybrid:
         if size == "auto":
             size = choose_pattern(allowance, self.planned)
         # The intuitive choice: the move the player would have made, if it is a candidate.
-        intuitive = sampled if sampled in pool else pool[0]
+        # A player who weighs the order in which moves come to mind falls back on the first.
+        intuitive = sampled if sampled in pool and self.opts["order"] == "none" else pool[0]
         info = {"difficulty": round(hard, 4), "allowance": round(allowance, 1), "pattern": size}
         if size is None:
             return intuitive, info
