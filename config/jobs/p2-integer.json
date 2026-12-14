@@ -1,0 +1,40 @@
+[
+ {
+  "type": "sprt",
+  "run": "p2-integer",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "strategy": "even",
+   "budget_hours": 200,
+   "patterns": "3x2x1",
+   "order": "30/80",
+   "positional": "weights/p2-add.json"
+  },
+  "b": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "strategy": "even",
+   "budget_hours": 200,
+   "patterns": "3x2x1",
+   "order": "30/80",
+   "positional": "weights/p2-add-float.json"
+  },
+  "elo0": -10,
+  "elo1": 0,
+  "max_pairs": 1500,
+  "chunks": 12
+ }
+]
