@@ -41,3 +41,35 @@ def test_pack_tree_marks_ends_and_stores_quiet_positions(tmp_path):
     assert z["end"][0].tolist() == [[1, 3, 3], [0, 3, 3], [0, 3, 3]]
     assert z["leaf"][0, 1, 0].any() and not z["leaf"][0, 1, 1].any()
     assert (tmp_path / "t.val.jsonl").read_text().count("\n") == 1
+
+
+def test_trainer_values_a_calculation_as_the_player_would(tmp_path):
+    """The trainer's value of a candidate is the worst of its replies, from the
+    player's side, and matches the evaluator on the stored positions."""
+    import torch
+
+    from hce.data import unpack
+    from hce.train import LinearModel, Trees, choice_losses, designs, tensors
+
+    white = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4"
+    black = chess.Board(white).mirror().fen()
+    flip = lambda m: chess.Move(chess.square_mirror(chess.parse_square(m[:2])), chess.square_mirror(chess.parse_square(m[2:]))).uci()  # noqa: E731
+    top, replies = [["h5f7", .5], ["h5h4", .2], ["b1c3", .1]], [[], ["d7d6", "f8e7"], ["f6h5"]]
+    rows, answers = [], []
+    for fen, f in ((white, lambda m: m), (black, flip)):
+        rows.append({"fen": fen, "moves": [], "rating": 1500, "split": "train", "game": "x",
+                     "top": [[f(m), p] for m, p in top], "scores": [900, 0, -800]})
+        answers += [{"top": [[f(m), .3] for m in r]} for r in replies]
+    pack_tree(rows, answers, tmp_path / "calc_0000.npz")
+    trees = Trees(tmp_path, "train")
+    torch.manual_seed(0)
+    model = LinearModel(designs()["p2-full"])
+    for p in model.parameters():
+        torch.nn.init.normal_(p, std=20.0)
+    v = trees.values(model, np.array([0, 1]))
+    assert v[0, 0] == 3000 and torch.allclose(v[0], v[1], atol=0.05)     # colours are treated alike
+    codes, _ = unpack(trees.a["leaf"][0, 1, :2])
+    each = model(*tensors((codes, trees.a["features"][0, 1, :2])))
+    assert torch.isclose(v[0, 1], each.min(), atol=0.05)
+    good, bad = (choice_losses(torch.tensor([x]), torch.tensor([[900., 0., -800.]]))[1] for x in ([900., 0., -800.], [-800., 0., 900.]))
+    assert good < 0.01 < bad

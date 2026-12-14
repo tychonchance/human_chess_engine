@@ -349,7 +349,7 @@ def tree_replies(shards: list[int]) -> float:
 def tree_pack(shard: int) -> int:
     from hce import data
     from hce.io import read_jsonl
-    file = DATA / "phase2" / f"tree_{shard:04d}.npz"
+    file = DATA / "phase2" / f"calc_{shard:04d}.npz"
     datasets.reload()
     rows = data.tree_rows(shard, DATA / "shards")
     if not file.with_suffix(".val.jsonl").exists():

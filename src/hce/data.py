@@ -302,7 +302,7 @@ def tree_requests(rows: list[dict]) -> list[dict]:
 def pack_tree(rows: list[dict], replies: list[dict], file: Path) -> None:
     """Arrays with a row per position: the quiet position at the end of each of the
     3 x 3 lines (after hce.captures.settle), `end` (0 a position to score, 1 mate
-    for the mover, -1 mate against, 2 a draw, 3 no such reply), and the candidates'
+    for the mover, -1 mate against, 2 a draw, 3 no such reply), whether the player is White, and the candidates'
     scores and probabilities. Held-out rows are also written as text, with their
     moves, for hce.study."""
     from .captures import settle
@@ -311,11 +311,12 @@ def pack_tree(rows: list[dict], replies: list[dict], file: Path) -> None:
          "score": np.array([r["scores"] for r in rows], np.int16),
          "policy": np.array([[p for _, p in r["top"]] for r in rows], np.float32),
          "rating": np.array([r["rating"] for r in rows], np.int16),
-         "split": np.array([SPLITS.index(r["split"]) for r in rows], np.uint8)}
+         "split": np.array([SPLITS.index(r["split"]) for r in rows], np.uint8), "white": np.zeros(n, bool)}
     held = []
     for i, r in enumerate(rows):
         board = board_of(r)
         us, mine = board.turn, replies[i * k:(i + 1) * k]
+        a["white"][i] = us  # the player to choose a move
         for j, (m, _) in enumerate(r["top"]):
             b = board.copy(stack=False)
             b.push_uci(m)

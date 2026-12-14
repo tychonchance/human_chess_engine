@@ -30,11 +30,11 @@ import numpy as np
 from .calc import MaxCalculation, Settings, pattern_seconds
 from .config import RESULTS, ROOT
 from .cost import Ledger
-from .data import SPLITS, pack, unpack
+from .data import SPLITS, UNSURE, pack, unpack
 from .evaluators import make_evaluator
 from .io import atomic_write_text
 from .timing import calc_cfg
-from .train import MISSING, UNSURE, train_cfg
+from .train import MISSING, train_cfg
 
 MARGINS = (0, 10, 20, 30, 40, 50, 60, 80, 100, 130, 160, 200, 300)
 

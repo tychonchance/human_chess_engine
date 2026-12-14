@@ -18,7 +18,7 @@ import math
 import time
 import tomllib
 from collections import Counter
-from functools import cache
+from functools import cache, cached_property
 from pathlib import Path
 
 import chess
@@ -28,13 +28,13 @@ import torch.nn.functional as F
 
 from . import features
 from .config import ROOT, git_commit, stable_hash
-from .data import SPLITS, unpack
+from .data import SPLITS, UNSURE, unpack
 from .evaluators import MAX_PHASE, PHASE, Tapered
 from .io import atomic_write_text
 from .linear import HEADS, STAGES, Linear
+from .results_data import FILE as RESULTS_FILE
 
 MISSING = -32768
-UNSURE = 0.63  # the own-sense trigger's threshold at 1500 (Gate 0)
 
 
 @cache
@@ -102,6 +102,64 @@ class Fishtest:
     def batch(self, idx):
         codes, white = unpack(self.root[idx])
         return (codes, self.features[idx]), np.where(white, 1.0, -1.0).astype(np.float32), self.score[idx].astype(np.float32)
+
+
+class Trees:
+    """Whole 3 x 3 calculations (hce.data.pack_tree): every quiet end position, and
+    Stockfish's scores of the three candidates."""
+
+    def __init__(self, folder: Path, split: str, fraction: float = 1.0, rating: int | None = None):
+        files = sorted(folder.glob("calc_*.npz"))
+        files = files[:max(1, math.ceil(len(files) * fraction))]
+        parts = []
+        for f in files:
+            z = np.load(f)
+            m = z["split"] == SPLITS.index(split)
+            if rating:
+                m = m & (z["rating"] == rating)
+            parts.append({k: z[k][m] for k in ("leaf", "end", "score", "policy", "rating", "white")})
+            parts[-1]["features"] = feature_rows(f, z["leaf"].reshape(-1, 33), "leaf").reshape(*z["end"].shape, -1)[m]
+        self.a = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+
+    def __len__(self):
+        return len(self.a["score"])
+
+    def values(self, model, idx) -> torch.Tensor:
+        """Each candidate's value after the best reply, centipawns for the player."""
+        end = torch.from_numpy(self.a["end"][idx])
+        codes, _ = unpack(self.a["leaf"][idx].reshape(-1, 33))
+        sign = torch.from_numpy(np.where(self.a["white"][idx], 1.0, -1.0).astype(np.float32))[:, None, None]
+        v = model(*tensors((codes, self.a["features"][idx].reshape(len(codes), -1)))).view(end.shape) * sign
+        v = torch.where(end == 0, v, torch.where(end == 2, 0.0, torch.where(end == 1, 3000.0, torch.where(end == -1, -3000.0, 9999.0))))
+        return v.amin(2).clamp(-3000, 3000)
+
+
+def choice_losses(value: torch.Tensor, score: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """(score loss, expected loss of choosing by these values) for a batch of
+    calculations. The second is what the player gives away, as expected score, when
+    the choice is a softmax over the candidates' values: smooth, but close to the
+    real thing."""
+    cfg = train_cfg()
+    win = torch.sigmoid(score / cfg["wdl_scale"])
+    score_loss = F.binary_cross_entropy_with_logits(value / cfg["wdl_scale"], win)
+    choice = torch.softmax(value / cfg["choice_scale"], 1)
+    return score_loss, ((win.amax(1, keepdim=True) - win) * choice).sum(1).mean()
+
+
+@torch.no_grad()
+def evaluate_trees(model, trees: Trees, batch: int = 16384) -> dict:
+    """Held-out choices after looking at replies: expected score given away per 100
+    choices, by the design's choice and by always playing the first candidate."""
+    v = torch.cat([trees.values(model, np.arange(s, min(s + batch, len(trees)))) for s in range(0, len(trees), batch)]).numpy()
+    score, p = trees.a["score"].astype(float), trees.a["policy"]
+    win = 1 / (1 + np.exp(-score / train_cfg()["wdl_scale"]))
+    lost, rows = 100 * (win.max(1, keepdims=True) - win), np.arange(len(win))
+    out = {"intuition": (lost * p / p.sum(1, keepdims=True)).sum(1).mean(), "first": lost[:, 0].mean(),
+           "chosen": lost[rows, v.argmax(1)].mean(),
+           "chosen with order": lost[rows, (v - np.array([0, 20, 60])).argmax(1)].mean(),
+           "best share": (score.max(1) - score[rows, v.argmax(1)] <= 10).mean(),
+           "first best share": (score.max(1) - score[:, 0] <= 10).mean()}
+    return {k: round(float(x), 4) for k, x in out.items()}
 
 
 def tensors(x) -> tuple[torch.Tensor, torch.Tensor]:
@@ -376,48 +434,96 @@ def nominal_leaf(ev: Linear, lichess: Lichess, n: int = 300) -> dict:
     return {k: round(v / count, 2) for k, v in total.items()}
 
 
+class Games:
+    """Positions with game results only (hce.results_data), for Texel-style tuning."""
+
+    def __init__(self, held_out: bool):
+        z = np.load(RESULTS_FILE)
+        m = z["split"] == held_out
+        self.root, self.result = z["root"][m], z["result"][m]
+        self.features = feature_rows(RESULTS_FILE, z["root"], "root")[m]
+
+    def __len__(self):
+        return len(self.result)
+
+    def loss(self, model, idx):
+        codes, _ = unpack(self.root[idx])
+        v = model(*tensors((codes, self.features[idx])))
+        return F.binary_cross_entropy_with_logits(v / train_cfg()["wdl_scale"], torch.from_numpy(self.result[idx]))
+
+
 def train_linear(design: dict, name: str, folder: Path, fraction: float = 1.0, log=print, data=None):
-    """Fit a design, then keep fitting with the rounded weights in the loop."""
-    cfg = train_cfg()
+    """Fit a design, then keep fitting with the rounded weights in the loop. The
+    design's `learn` says from what:
+
+        calculation   whole 3 x 3 calculations: the choice they lead to, and the
+                      candidates' scores (hce.data.pack_tree)
+        positions     the position after each candidate, scored and ranked
+        results       game results alone, Texel-style
+
+    The first two also use Stockfish's scores of fishtest positions."""
+    cfg, how = train_cfg(), design["learn"]
     torch.manual_seed(cfg["seed"])
     rng = np.random.default_rng(cfg["seed"])
     model = LinearModel(design)
-    li, fi, *val = data or load_all(folder, fraction)
-    n, t0 = cfg["batch"] // 4, time.time()
-    steps = len(li) // n
-    floating = None
-    for stage_, epochs, lr in (("float", cfg["epochs"], cfg["learning_rate"]),
-                               ("rounded", cfg["rounded_epochs"], max(cfg["learning_rate"] / 8, design["grain"] / 8))):
-        if stage_ == "rounded":
+    d, t0 = data or Data(folder, fraction), time.time()
+    main = {"calculation": d.trees, "positions": d.lichess, "results": d.games}[how]
+    n = {"calculation": cfg["batch"] // 4, "positions": cfg["batch"] // 4, "results": cfg["batch"]}[how]
+    steps, fi = len(main) // n, None if how == "results" else d.fishtest
+
+    def step(idx, f):
+        if how == "results":
+            return main.loss(model, idx)
+        if how == "positions":
+            score, rank, fish = losses(model, main.batch(idx), fi.batch(f))
+            return cfg["score_weight"] * score + cfg["rank_weight"] * rank + cfg["fishtest_weight"] * fish
+        score, choice = choice_losses(main.values(model, idx), torch.from_numpy(main.a["score"][idx]).float())
+        x, sign, target = fi.batch(f)
+        v = model(*tensors(x)) * torch.from_numpy(sign) / cfg["wdl_scale"]
+        fish = F.binary_cross_entropy_with_logits(v, torch.sigmoid(torch.from_numpy(target) / cfg["wdl_scale"]))
+        return cfg["score_weight"] * score + cfg["choice_weight"] * choice + cfg["fishtest_weight"] * fish
+
+    for part, epochs, lr in (("float", cfg["epochs"], cfg["learning_rate"]),
+                             ("rounded", cfg["rounded_epochs"], max(cfg["learning_rate"] / 8, design["grain"] / 8))):
+        if part == "rounded":
             model.settle()
-            floating = evaluate(model, *val)
-            log(f"floating point, {time.time() - t0:.0f} s: {floating}")
+            floating = evaluate_trees(model, d.val_trees)
+            log(f"{name}: floating point, {time.time() - t0:.0f} s: {floating}")
             floats = {k: v.detach().clone() for k, v in model.state_dict().items()}
             model.rounding = True
         opt = torch.optim.Adam(model.parameters(), lr=lr)
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps * epochs)
         for _ in range(epochs):
-            order, forder = rng.permutation(len(li)), rng.permutation(len(fi))
+            order, forder = rng.permutation(len(main)), None if fi is None else rng.permutation(len(fi))
             for s in range(steps):
-                f = forder[(s * cfg["batch"]) % len(forder):][:cfg["batch"]]
-                score, rank, fish = losses(model, li.batch(order[s * n:(s + 1) * n]), fi.batch(f))
-                loss = cfg["score_weight"] * score + cfg["rank_weight"] * rank + cfg["fishtest_weight"] * fish \
-                    + cfg["smoothness"] * model.penalty()
+                f = None if fi is None else forder[(s * cfg["batch"]) % len(forder):][:cfg["batch"]]
+                loss = step(order[s * n:(s + 1) * n], f) + cfg["smoothness"] * model.penalty()
                 opt.zero_grad()
                 loss.backward()
                 opt.step()
                 sched.step()
-    integer = evaluate(model, *val)
-    log(f"whole numbers, {time.time() - t0:.0f} s: {integer}")
+    choices = evaluate_trees(model, d.val_trees)
+    log(f"{name}: whole numbers, {time.time() - t0:.0f} s: {choices}")
     ev = model.to_evaluator(name)
-    ev.spec["nominal_leaf"] = nominal_leaf(ev, val[0])
-    report = {"float": floating, "integer": integer, "train_positions": [len(li), len(fi)],
-              "seconds": round(time.time() - t0)}
+    ev.spec["nominal_leaf"] = nominal_leaf(ev, d.val_lichess)
+    report = {"float": floating, "integer": choices, "positions": evaluate(model, d.val_lichess, d.val_fishtest),
+              "trained_on": len(main), "seconds": round(time.time() - t0)}
     return ev, report, floats
 
 
-def load_all(folder: Path, fraction: float = 1.0):
-    return Lichess(folder, "train", fraction), Fishtest(folder, "train", fraction), Lichess(folder, "val"), Fishtest(folder, "val")
+class Data:
+    """The datasets, each loaded when first needed."""
+
+    def __init__(self, folder: Path, fraction: float = 1.0):
+        self.folder, self.calcs, self.fraction = folder, folder.parent / "phase2", fraction
+
+    lichess = cached_property(lambda self: Lichess(self.folder, "train", self.fraction))
+    fishtest = cached_property(lambda self: Fishtest(self.folder, "train", self.fraction))
+    trees = cached_property(lambda self: Trees(self.calcs, "train", self.fraction))
+    games = cached_property(lambda self: Games(False))
+    val_lichess = cached_property(lambda self: Lichess(self.folder, "val"))
+    val_fishtest = cached_property(lambda self: Fishtest(self.folder, "val"))
+    val_trees = cached_property(lambda self: Trees(self.calcs, "val"))
 
 
 def save(ev, out: Path, folder: Path, report: dict) -> None:
@@ -437,7 +543,7 @@ def main() -> None:
     ap.add_argument("--fraction", type=float, default=1.0)
     a = ap.parse_args()
     if a.kind == "linear":
-        data = load_all(a.data, a.fraction)
+        data = Data(a.data, a.fraction)
         for out in a.out:
             ev, report, _ = train_linear(designs()[out.stem], out.stem, a.data, data=data)
             save(ev, out, a.data, report)
