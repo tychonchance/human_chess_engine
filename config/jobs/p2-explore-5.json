@@ -1,0 +1,70 @@
+[
+ {
+  "type": "rate",
+  "run": "p2-explore-5",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "adaptive",
+   "captures": "settle",
+   "evaluator": "material",
+   "patterns": "2x2/3x2x1/3x3x2",
+   "plan_share": 0.65,
+   "order": "20/110"
+  },
+  "guess": 1830,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore-5",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "adaptive",
+   "captures": "settle",
+   "evaluator": "material",
+   "positional": "weights/p2-trial-add.json",
+   "order": "30/110",
+   "patterns": "2x2/3x2x1/3x3x2",
+   "plan_share": 0.95
+  },
+  "guess": 1830,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-explore-5",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "strategy": "even",
+   "captures": "settle",
+   "evaluator": "material",
+   "positional": "weights/p2-trial-add.json",
+   "order": "30/110",
+   "patterns": "3x3x2",
+   "budget_hours": 200
+  },
+  "guess": 1870,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ }
+]
