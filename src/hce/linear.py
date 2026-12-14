@@ -55,7 +55,7 @@ class Linear(Evaluator):
         self.heads = spec["heads"]
         self.split = spec["squares"] == "rank and file"
         self.limit = spec.get("limit", float("inf"))  # centipawns, for a score added to other lines
-        self.unit = MAX_PHASE if self.blend == "taper" else 1
+        self.unit = (MAX_PHASE if self.blend == "taper" else 1) / spec.get("grain", 1)  # of the score, per centipawn
         self.used = 2 if self.blend == "taper" else 1  # totals carried along a line
         self.numbers_held = self.used
         self.squares = [self._table(h["squares"]) for h in self.heads]
