@@ -40,6 +40,11 @@ GAMES_AT_ONCE = 6              # per worker
 MAX_WORKERS = 60
 # USD per physical core-second and GiB-second (modal.com/pricing, 12 December 2026).
 CORE_SECOND, GIB_SECOND = 0.0000131, 0.00000222
+# Matches whose hybrid players all calculate by hand share one Maia-3 on a
+# graphics card: many games at once, about a tenth of the cost (hce.serving).
+GPU, GPU_SECOND, GPU_CPU, GPU_MEMORY = "L4", 0.000222, 8.0, 12288
+GPU_CHUNKS = 6                 # chunks played side by side on one card
+MAX_GPUS = 6
 
 app = modal.App("hce", include_source=False)  # src/ is in the image
 results = modal.Volume.from_name("hce-results", create_if_missing=True)
@@ -89,18 +94,20 @@ def _spec(fields: dict):
     return MatchSpec(**fields)
 
 
-@app.function(image=image, cpu=CPU, memory=MEMORY, timeout=3 * 3600, retries=3,
-              max_containers=MAX_WORKERS, scaledown_window=15, volumes={str(VOL): results})
-def chunk(fields: dict, i: int) -> dict:
-    """Play one chunk and commit it to the results volume; returns its row."""
+def stored(fields: dict, i: int) -> dict | None:
+    """The row of a chunk that is already on the results volume."""
+    m = _spec(fields)
+    f = VOL / m.run / m.dir.name / f"chunk_{i:04d}"
+    return json.loads(f.with_suffix(".json").read_text()) if f.with_suffix(".pgn").exists() else None
+
+
+def play_and_store(fields: dict, i: int, games_at_once: int, usd_per_second: float) -> dict:
+    """Play one chunk on this worker's disk, then copy it to the results volume."""
     from hce import matches
-    m = _spec(fields | {"concurrency": GAMES_AT_ONCE})
+    m = _spec(fields | {"concurrency": games_at_once})
     stem, dest = f"chunk_{i:04d}", VOL / m.run / m.dir.name
-    results.reload()
-    if (dest / f"{stem}.pgn").exists():
-        return json.loads((dest / f"{stem}.json").read_text())
     row = matches.play_chunk(m, i)
-    row["usd"] = round(row["seconds"] * row["attempts"] * (CPU * CORE_SECOND + MEMORY / 1024 * GIB_SECOND), 4)
+    row["usd"] = round(row["seconds"] * row["attempts"] * usd_per_second, 4)
     (m.dir / f"{stem}.json").write_text(json.dumps(row))
     dest.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(dest / f"{stem}.moves", ignore_errors=True)
@@ -111,6 +118,31 @@ def chunk(fields: dict, i: int) -> dict:
     return row
 
 
+@app.function(image=image, cpu=CPU, memory=MEMORY, timeout=3 * 3600, retries=3,
+              max_containers=MAX_WORKERS, scaledown_window=15, volumes={str(VOL): results})
+def chunk(fields: dict, i: int) -> dict:
+    """Play one chunk and commit it to the results volume; returns its row."""
+    results.reload()
+    return stored(fields, i) or play_and_store(fields, i, GAMES_AT_ONCE, CPU * CORE_SECOND + MEMORY / 1024 * GIB_SECOND)
+
+
+@app.function(image=build(""), gpu=GPU, cpu=GPU_CPU, memory=GPU_MEMORY, timeout=3 * 3600, retries=3,
+              max_containers=MAX_GPUS, scaledown_window=15, volumes={str(VOL): results})
+def chunks_gpu(tasks: list[tuple[dict, int]]) -> list[dict]:
+    """Play several chunks side by side around one Maia-3 on a graphics card."""
+    from concurrent.futures import ThreadPoolExecutor
+    from hce.serving import maia_server
+    results.reload()
+    rows = [stored(*t) for t in tasks]
+    todo = [t for t, r in zip(tasks, rows) if r is None]
+    rows = [r for r in rows if r]
+    if todo:
+        rate = (GPU_SECOND + GPU_CPU * CORE_SECOND + GPU_MEMORY / 1024 * GIB_SECOND) / len(todo)
+        with maia_server("cuda", batch=128), ThreadPoolExecutor(len(todo)) as ex:
+            rows += ex.map(lambda t: play_and_store(*t, 2 * _spec(t[0]).pairs_per_chunk, rate), todo)
+    return rows
+
+
 @app.function(image=image, cpu=0.25, memory=1024, timeout=24 * 3600, retries=3,
               volumes={str(VOL): results})
 def drive(jobs: list[dict], max_usd: float) -> list[dict]:
@@ -118,7 +150,8 @@ def drive(jobs: list[dict], max_usd: float) -> list[dict]:
     Starts no new chunks once these runs' chunks have cost max_usd, counting what
     earlier attempts spent."""
     from concurrent.futures import ThreadPoolExecutor
-    from hce import matches, rate, ratings, sprt
+    from hce import matches, rate
+    from hce.serving import can_share, run_job
     matches.RAW = rate.RAW = VOL  # read and write results on the volume
 
     spent = [json.loads(f.read_text()).get("usd", 0) for run in {j["run"] for j in jobs}
@@ -133,27 +166,21 @@ def drive(jobs: list[dict], max_usd: float) -> list[dict]:
             raise RuntimeError(f"stopped at the ${max_usd} limit for this run")
         lock.release()
         try:
-            rows = list(chunk.starmap(tasks))
+            if any(can_share(tasks[0][0][k]) for k in "ab"):
+                rows = [r for group in chunks_gpu.map([tasks[i:i + GPU_CHUNKS] for i in range(0, len(tasks), GPU_CHUNKS)])
+                        for r in group]
+            else:
+                rows = list(chunk.starmap(tasks))
         finally:
             lock.acquire()
         results.reload()
         spent.extend(r.get("usd", 0) for r in rows)
         print(f"{len(rows)} chunks of {rows[0]['pair']}: ${sum(r.get('usd', 0) for r in rows):.2f}")
 
-    def run(job: dict) -> dict:
-        job = dict(job)
-        kind = job.pop("type")
-        if kind != "match":
-            return (rate.rate_many if kind == "rate" else sprt.test)(**job, play=play)
-        m = _spec(job)
-        play([(job, i) for i in range(-(-m.pairs // m.pairs_per_chunk))])
-        table = ratings.score_table(sorted(m.dir.glob("chunk_*.pgn")))
-        return {"match": m.dir.name, "white_points": {f"{w} - {b}": t for (w, b), t in table.items()}}
-
     def attempt(job: dict) -> dict:
         with lock:
             try:
-                out = run(job)
+                out = run_job(job, play)
             except Exception as e:  # one job's failure must not hide or stop the others
                 traceback.print_exc()
                 out = {"job": job, "error": f"{type(e).__name__}: {e}"}

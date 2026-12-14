@@ -38,6 +38,7 @@ from .calc import MaxCalculation, Settings, forcing as forcing_moves, pattern_se
 from .config import ROOT, path
 from .cost import Ledger, OutOfTime
 from .evaluators import make_evaluator
+from .serving import SharedMaia
 from .timing import calc_cfg, choose_pattern, difficulty, make_strategy
 from .triggers import Context, make_trigger
 
@@ -122,6 +123,7 @@ class Hybrid:
         self.seed = seed
         self.opts = {k: str(v[1]) for k, v in OPTIONS.items()}
         self.maia = None
+        self.shared = False  # intuition from the batched server (hce.serving)
         self.judge = None
         self.board = chess.Board()
         self.position_line = "position startpos"
@@ -131,7 +133,9 @@ class Hybrid:
 
     def ensure_started(self) -> None:
         if self.maia is None:
-            self.maia = MaiaClient(int(self.opts["elo"]), self.seed)
+            shared, elo = os.environ.get("HCE_MAIA_SOCKET"), int(self.opts["elo"])
+            self.shared = bool(shared) and self.opts["decider"] == "calc" and self.opts["trigger"] != "maiavalue"
+            self.maia = SharedMaia(shared, elo, self.seed) if self.shared else MaiaClient(elo, self.seed)
         if self.opts["decider"] == "calc" and self.calc is None:
             self.new_game()
         needs_judge = self.opts["decider"] == "judge" or self.opts["trigger"] == "oracle" \
@@ -151,8 +155,20 @@ class Hybrid:
         self.strategy = make_strategy(o["strategy"], float(o["budget_hours"]), float(o["expected_critical"]))
         self.calc = Ledger(limit=float(o["budget_hours"]) * 3600, scale=scale)
 
+    def intuition(self) -> tuple[str, list[Candidate]]:
+        """The intuition model on the game's position: (its move, candidates)."""
+        if not self.shared:
+            return self.maia.query(self.position_line)
+        move, policy = self.maia.query(self.board)
+        return move, [Candidate(m, None, p) for m, p in policy]
+
     def propose(self, line: list[chess.Move]) -> list[tuple[chess.Move, float]]:
         """The human's intuition after `line`: its likeliest moves."""
+        if self.shared:
+            board = self.board.copy()
+            for m in line:
+                board.push(m)
+            return [(chess.Move.from_uci(m), p) for m, p in self.maia.query(board)[1]]
         sep = " " if " moves " in self.position_line else " moves "
         _, cands = self.maia.query(self.position_line + sep + " ".join(m.uci() for m in line))
         return [(chess.Move.from_uci(c.move), c.policy) for c in cands]
@@ -203,7 +219,7 @@ class Hybrid:
 
     def choose(self) -> chess.Move:
         t0 = time.time()
-        sampled_uci, cands = self.maia.query(self.position_line)
+        sampled_uci, cands = self.intuition()
         sampled = chess.Move.from_uci(sampled_uci)
         k = int(self.opts["k"])
         top = [chess.Move.from_uci(c.move) for c in cands[:k]]
@@ -244,7 +260,7 @@ class Hybrid:
                 "fen": self.board.fen(), "ply": self.board.ply(), "trigger": trigger.name,
                 "trigger_seconds": decision.human_seconds, "label_gap": gap,
                 "critical": critical, "sampled": sampled_uci, "top": [m.uci() for m in top],
-                "maia_values": [round(c.value, 3) for c in cands[:k]],
+                "maia_values": [c.value and round(c.value, 3) for c in cands[:k]],
                 "maia_policy": [round(c.policy, 4) for c in cands[:k]],
                 "n_forcing": n_forcing, "played": move.uci(), "changed": move != sampled,
                 **extra_log, "secs": round(time.time() - t0, 3)}) + "\n")

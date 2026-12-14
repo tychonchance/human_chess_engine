@@ -53,7 +53,7 @@ def _chunk_cmd(m: MatchSpec, i: int, out: Path) -> list[str]:
         "-each", "proto=uci", "restart=on",
         "-openings", f"file={path('book')}", "format=pgn", "order=sequential", f"start={start}",
         "-rounds", str(m.pairs_per_chunk), "-games", "2", "-repeat",
-        "-concurrency", str(m.concurrency), "-maxmoves", str(m.maxmoves),
+        "-concurrency", str(m.concurrency), "-force-concurrency", "-maxmoves", str(m.maxmoves),
         "-recover", "-pgnout", f"file={out}", "notation=san",
     ]
 
