@@ -1,6 +1,6 @@
 """Write an evaluator and Max Calculation out as a manual a person can follow.
 
-    python -m hce.manual weights/tapered-p1.json results/manual.md
+    python -m hce.manual weights/tapered-p1.json results/manual.md [settle]
 
 hce.interpret reads the manual back, without this package's evaluators, to prove
 that the text alone reproduces the engine's score. It covers piece
@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from . import features
+from .captures import LONGEST
 from .config import ROOT, costs_cfg
 from .evaluators import NAMES, PIECES, Evaluator, make_evaluator
 from .io import atomic_write_text
@@ -137,7 +138,20 @@ A higher score is better for White. Scores are 24 times centipawns; there is no 
     raise NotImplementedError(f"no manual yet for {d['kind']} evaluators")
 
 
-def procedure_section(ev: Evaluator) -> str:
+ENDS = {
+    "recaptures": "At the end of each line, if the last move was a capture, follow the recaptures on that square, always with "
+                  "the least valuable piece. Either side may stop when recapturing would make things worse for them.",
+    "settle": "At the end of each line, settle the captures. For each enemy piece that the side to move attacks, count out the "
+              "captures on its square: both sides take with their cheapest piece (of two alike, the one on the lower rank, then the one further left, seen from White's side) and may stop when going on would lose material "
+              "(pawn 1, knight 3, bishop 3, rook 5, queen 9; ignore moves that a pin forbids). Play the first capture of the "
+              "exchange that wins the most. If two win the same, take the more valuable piece, and if they are still equal, the "
+              "piece on the lower rank, then the one further left. Then do the same for the other "
+              f"side, and go on until the side to move wins nothing, or {LONGEST} captures have been played. Promoting captures make a "
+              "queen. Do not capture en passant. Score only the quiet position you reach.",
+}
+
+
+def procedure_section(ev: Evaluator, captures: str = "recaptures") -> str:
     p = calc_cfg()["patterns"]
     sizes = "\n".join(f"- **{n.capitalize()}:** {' × '.join(map(str, w))}" for n, w in p.items())
     return f"""## Max Calculation
@@ -145,7 +159,7 @@ def procedure_section(ev: Evaluator) -> str:
 1. List your candidate moves, likeliest first. Note the move you would play by feel.
 2. Choose a pattern size for the time you can spend.
 3. Start with your move by feel, then take the others in order. For each candidate, imagine it played and list the opponent's likeliest replies. In the large pattern, list your own likeliest answers to each reply as well.
-4. At the end of each line, if the last move was a capture, follow the recaptures on that square, always with the least valuable piece. Either side may stop when recapturing would make things worse for them.
+4. {ENDS[captures]}
 5. Score the final position, updating the totals move by move along the line.
 6. A candidate is worth the score after the opponent's best reply. In the large pattern, take your best answer first. As soon as one reply makes a candidate no better than the best candidate so far, drop it and move on.
 7. Play the candidate with the best score. If it does not beat your move by feel by more than the margin, play your move by feel.
@@ -156,10 +170,10 @@ Pattern sizes (candidates × replies × answers):
 """
 
 
-def write(ev: Evaluator) -> str:
+def write(ev: Evaluator, captures: str = "recaptures") -> str:
     m = meter(ev)
     s = costs_cfg()["seconds"]
-    return (f"# Manual: {ev.name}\n\n" + evaluator_section(ev) + "\n" + procedure_section(ev)
+    return (f"# Manual: {ev.name}\n\n" + evaluator_section(ev) + "\n" + procedure_section(ev, captures)
             + f"\n## What it costs\n\nMemorise {m['values']} values ({m['digits']} digits). Times assume "
             f"{s['add_subtract']:g} s per sum and {s['recall_value']:g} s to recall a value.\n\n" + pattern_table(ev) + "\n")
 
@@ -167,5 +181,5 @@ def write(ev: Evaluator) -> str:
 if __name__ == "__main__":
     out = Path(sys.argv[2])
     out.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_text(out, write(make_evaluator(str(Path(sys.argv[1]).resolve().relative_to(ROOT)) if "/" in sys.argv[1] else sys.argv[1])))
+    atomic_write_text(out, write(make_evaluator(str(Path(sys.argv[1]).resolve().relative_to(ROOT)) if "/" in sys.argv[1] else sys.argv[1]), *sys.argv[3:]))
     print(f"wrote {out}")

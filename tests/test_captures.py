@@ -1,8 +1,11 @@
 import chess
 import numpy as np
 
+from hce.calc import MaxCalculation, Settings, pattern_seconds
 from hce.captures import settle, swap, winning
+from hce.cost import Ledger
 from hce.data import pack_tree, tree_requests
+from hce.evaluators import make_evaluator
 
 
 def moves(fen):
@@ -73,3 +76,22 @@ def test_trainer_values_a_calculation_as_the_player_would(tmp_path):
     assert torch.isclose(v[0, 1], each.min(), atol=0.05)
     good, bad = (choice_losses(torch.tensor([x]), torch.tensor([[900., 0., -800.]]))[1] for x in ([900., 0., -800.], [-800., 0., 900.]))
     assert good < 0.01 < bad
+
+
+def test_calculation_scores_the_settled_position_and_charges_for_settling():
+    # After 1.Kd1 Kf8 White takes the loose knight and Black takes the loose rook.
+    board = chess.Board("4k3/8/3n2b1/8/8/8/3R4/1R2K3 w - - 0 1")
+    ev, ledger = make_evaluator("material"), Ledger()
+    line = [chess.Move.from_uci("e1d1"), chess.Move.from_uci("e8f8")]
+    calc = MaxCalculation(ev, lambda played: [(line[len(played)], 1.0)], Settings(captures="settle"), ledger)
+    got = calc.run(board, line[:1], line[0], (1, 1)).scores[line[0]]
+    end = board.copy()
+    for m in line:
+        end.push(m)
+    steps = settle(end)
+    for m, _ in steps:
+        if m:
+            end.push(m)
+    assert got == ev.evaluate(end) / ev.unit
+    assert ledger.ops["scan_board"] == len(steps) and ledger.ops["count_exchange"] == sum(n for _, n in steps)
+    assert pattern_seconds((3, 3), ev, 1.0, "settle") > pattern_seconds((3, 3), ev)

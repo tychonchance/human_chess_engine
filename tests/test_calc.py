@@ -35,7 +35,7 @@ MIDGAME = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3"
 @pytest.mark.parametrize("fen", [MIDGAME, "4k3/8/8/3q4/4P3/8/8/4K2R w K - 0 1"])
 @pytest.mark.parametrize("depth", [1, 2])
 def test_full_width_pattern_equals_alpha_beta(fen, depth):
-    res, _ = run(fen, (99,) * depth, recaptures=False)
+    res, _ = run(fen, (99,) * depth, captures="none")
     assert max(res.scores.values()) == alpha_beta(chess.Board(fen), Material(), depth)
 
 
@@ -50,7 +50,7 @@ def test_recaptures_stop_a_bad_exchange():
     # Qxd5 wins a pawn until ...exd5 takes the queen back.
     fen = "4k3/8/4p3/3p4/8/8/3Q4/4K3 w - - 0 1"
     take = chess.Move.from_uci("d2d5")
-    assert run(fen, (99,), recaptures=False)[0].scores[take] == 900 - 100
+    assert run(fen, (99,), captures="none")[0].scores[take] == 900 - 100
     assert run(fen, (99,))[0].scores[take] == 0 - 100 + 0
 
 

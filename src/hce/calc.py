@@ -2,8 +2,10 @@
 
 A pattern such as (3, 3) means three candidates and three replies to each. Moves
 at every step come from the human's own intuition (the `propose` callback).
-Leaves are scored by the evaluator after following recaptures on the square of
-the last capture. Replies are assumed to be the opponent's best ("best"), or are
+Leaves are scored by the evaluator once captures are dealt with: by following
+recaptures on the square of the last capture, scoring at each step ("recaptures"),
+or by counting out the winning captures anywhere on the board, playing them, and
+scoring only the quiet position that results ("settle", hce.captures). Replies are assumed to be the opponent's best ("best"), or are
 weighted by likelihood ("expected"). The intuitive move is kept unless another
 candidate beats it by `margin` centipawns.
 
@@ -24,6 +26,7 @@ from typing import Callable
 
 import chess
 
+from .captures import settle
 from .cost import Ledger, OutOfTime, price
 from .evaluators import Evaluator
 
@@ -39,7 +42,7 @@ Propose = Callable[[list[chess.Move]], list[tuple[chess.Move, float]]]
 class Settings:
     backup: str = "best"            # or "expected"
     forcing_replies: bool = False   # add checks and captures to the replies
-    recaptures: bool = True
+    captures: str = "recaptures"    # or "settle", or "none"
     prune: bool = True
     margin: float = 0.0             # centipawns
     # Centipawns by which the second, third, ... candidate to come to mind must beat
@@ -59,8 +62,14 @@ class Result:
     finished: bool = True
 
 
-def pattern_seconds(pattern: tuple[int, ...], ev: Evaluator, scale: float = 1.0) -> float:
-    """Planned cost of a pattern, before any capture sequences. The candidates
+# An average line end under "settle", measured on held-out positions: looks over the
+# board, squares counted out, captures played.
+SETTLE = {"scan_board": 1.55, "count_exchange": 3.2}
+SETTLE_CAPTURES = 0.55
+
+
+def pattern_seconds(pattern: tuple[int, ...], ev: Evaluator, scale: float = 1.0, captures: str = "recaptures") -> float:
+    """Planned cost of a pattern, before any recaptures. The candidates
     themselves are already proposed, so the root proposal is not included."""
     nodes, ops = 1, Counter()
     for i, width in enumerate(pattern):
@@ -74,6 +83,10 @@ def pattern_seconds(pattern: tuple[int, ...], ev: Evaluator, scale: float = 1.0)
     ops["compare_branch"] += nodes
     for op, n in ev.nominal_leaf_ops().items():
         ops[op] += n * nodes
+    if captures == "settle":
+        ops["make_unmake_move"] += SETTLE_CAPTURES * nodes
+        for op, n in (*SETTLE.items(), *((o, SETTLE_CAPTURES * n) for o, n in ev.nominal_move_ops().items())):
+            ops[op] += n * nodes
     return price(ops, scale)
 
 
@@ -168,12 +181,38 @@ class MaxCalculation:
 
     def _leaf(self, board, state, slip, depth, captured_on) -> float:
         self.leaves += 1
+        if self.s.captures == "settle":
+            return self._settled(board, state, slip, depth)
+        return self._stand_or_recapture(board, state, slip, depth, captured_on)
+
+    def _settled(self, board, state, slip, depth) -> float:
+        board = board.copy(stack=False)
+        for m, counted in settle(board):
+            self.ledger.charge({"scan_board": 1, "count_exchange": counted})
+            if m:
+                ops = self.ev.move_ops(board, m)
+                depth += 1
+                self.ledger.charge(Counter(make_unmake_move=1) + ops)
+                self.ledger.holds(self.ev.numbers_held * depth + depth, depth)
+                state = self.ev.advance(state, board, m)
+                slip += self._slips(ops["add_subtract"] + ops["multiply"])
+                board.push(m)
+        if board.is_checkmate():
+            return (MATE - depth) * (-1 if board.turn == self.us else 1)
+        if board.is_stalemate() or board.is_insufficient_material():
+            return 0.0
+        return self._stand(state, slip)
+
+    def _stand(self, state, slip) -> float:
         ops = self.ev.leaf_ops(state)
         self.ledger.charge(Counter(bookkeeping=1, compare_branch=1) + ops)
         slip += self._slips(ops["add_subtract"] + ops["multiply"])
         v = self.ev.score(state) / self.ev.unit
-        stand = (v if self.us == chess.WHITE else -v) + slip
-        if captured_on is None or not self.s.recaptures:
+        return (v if self.us == chess.WHITE else -v) + slip
+
+    def _stand_or_recapture(self, board, state, slip, depth, captured_on) -> float:
+        stand = self._stand(state, slip)
+        if captured_on is None or self.s.captures == "none":
             return stand
         # The side to move may recapture with its least valuable piece, or stop.
         back = min((m for m in board.legal_moves if m.to_square == captured_on and board.is_capture(m)),
@@ -190,7 +229,8 @@ class MaxCalculation:
             if board.is_checkmate():
                 after = (MATE - depth - 1) * (1 if ours else -1)
             else:
-                after = self._leaf(board, new, slip, depth + 1, captured_on)
+                self.leaves += 1
+                after = self._stand_or_recapture(board, new, slip, depth + 1, captured_on)
         finally:
             board.pop()
         return max(stand, after) if ours else min(stand, after)

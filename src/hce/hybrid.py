@@ -53,7 +53,8 @@ OPTIONS = {  # name: (type, default)
     "expected_critical": ("string", str(calc_cfg()["time"]["expected_critical"])),
     "pattern": ("string", "auto"),  # or a fixed size, for tests of one size
     "backup": ("string", "best"), "forcing_replies": ("check", "false"),
-    "recaptures": ("check", "true"), "margin": ("string", "0"),
+    "captures": ("string", "recaptures"),  # or settle, or none: see hce.calc
+    "margin": ("string", "0"),
     "order": ("string", "none"),  # e.g. "20/60": see hce.calc.Settings
     "error_rate": ("string", "0"), "cost_scale": ("string", "1"),
 }
@@ -153,7 +154,7 @@ class Hybrid:
         self.ev = make_evaluator(o["evaluator"])
         scale = float(o["cost_scale"])
         self.patterns = {n: tuple(p) for n, p in calc_cfg()["patterns"].items()}
-        self.planned = {n: pattern_seconds(p, self.ev, scale) + Ledger(scale=scale).price_of("propose_candidates")
+        self.planned = {n: pattern_seconds(p, self.ev, scale, o["captures"]) + Ledger(scale=scale).price_of("propose_candidates")
                         for n, p in self.patterns.items()}
         self.strategy = make_strategy(o["strategy"], float(o["budget_hours"]), float(o["expected_critical"]))
         self.calc = Ledger(limit=float(o["budget_hours"]) * 3600, scale=scale)
@@ -191,7 +192,7 @@ class Hybrid:
         if size is None:
             return intuitive, info
         settings = Settings(backup=self.opts["backup"], forcing_replies=self.opts["forcing_replies"] == "true",
-                            recaptures=self.opts["recaptures"] == "true", margin=float(self.opts["margin"]),
+                            captures=self.opts["captures"], margin=float(self.opts["margin"]),
                             error_rate=float(self.opts["error_rate"]), seed=self.seed,
                             order=() if self.opts["order"] == "none" else tuple(map(float, self.opts["order"].split("/"))))
         pattern = self.patterns[size]

@@ -15,6 +15,7 @@ make_unmake_move = 5.0      # one step along a line, on a board or visualised (g
 test_pattern = 2.0          # "is this pawn passed?" (guess)
 count_squares = 3.0         # count the squares one piece can move to (guess)
 scan_board = 5.0            # look over a position for what changed in one feature group (guess)
+count_exchange = 5.0        # count out the captures on one square (guess)
 rule_trigger_cap = 30.0     # critical-move rule, charged every move, capped
 
 [errors]
