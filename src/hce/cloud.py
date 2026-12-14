@@ -315,19 +315,27 @@ def data_finish(extra: dict) -> dict:
 
 @app.function(image=build(""), gpu="A10", cpu=8.0, memory=12288, timeout=3 * 3600, retries=3,
               max_containers=4, scaledown_window=15, volumes={str(DATA): datasets})
-def tree_replies(shards: list[int]) -> float:
-    """The intuition model's replies to every candidate, from the AGPL batch program."""
+def tree_replies(shards: list[int], step: str) -> float:
+    """The intuition model's `replies` to every candidate, or the player's `answers`
+    to those replies, from the AGPL batch program."""
     import time
     from hce import data, players
+    from hce.io import read_jsonl
     datasets.reload()
     t0, folder, out = time.time(), DATA / "shards", DATA / "tree"
-    todo = [i for i in shards if not (out / f"{i:04d}.replies.jsonl").exists()]
+    todo = [i for i in shards if not (out / f"{i:04d}.{step}.jsonl").exists()]
     if not todo:
         return 0.0
     sizes = []
     with open("/tmp/in", "w") as g:  # one run of the program, so that the model loads once
         for i in todo:
-            reqs = data.tree_requests(data.tree_rows(i, folder))
+            rows = data.tree_rows(i, folder)
+            if step == "replies":
+                reqs = data.tree_requests(rows)
+            else:
+                replies = read_jsonl(out / f"{i:04d}.replies.jsonl")
+                reqs = [{"fen": r["fen"], "moves": [*r["moves"], r["top"][j][0], reply], "elo": r["rating"]}
+                        for r, _, j, reply in data.deep_lines(rows, replies)]
             sizes.append(len(reqs))
             g.writelines(json.dumps(r) + "\n" for r in reqs)
     maia = players.maia(1500) | {"device": "cuda"}
@@ -339,7 +347,7 @@ def tree_replies(shards: list[int]) -> float:
         for i, n in zip(todo, sizes):
             tmp = out / f"{i:04d}.part"
             tmp.write_text("".join(next(f) for _ in range(n)))
-            tmp.replace(out / f"{i:04d}.replies.jsonl")
+            tmp.replace(out / f"{i:04d}.{step}.jsonl")
     datasets.commit()
     return time.time() - t0
 
@@ -359,16 +367,33 @@ def tree_pack(shard: int) -> int:
     return len(rows)
 
 
+@app.function(image=image, cpu=1.0, memory=3072, timeout=3600, retries=3, max_containers=80,
+              scaledown_window=15, volumes={str(DATA): datasets})
+def deep_pack(shard: int) -> None:
+    from hce import data
+    from hce.io import read_jsonl
+    file = DATA / "phase2" / f"deep_{shard:04d}.npz"
+    datasets.reload()
+    if not file.with_suffix(".val.jsonl").exists():
+        replies, answers = (read_jsonl(DATA / "tree" / f"{shard:04d}.{s}.jsonl") for s in ("replies", "answers"))
+        data.pack_deep(data.tree_rows(shard, DATA / "shards"), replies, answers, file)
+        datasets.commit()
+
+
 @app.function(image=image, cpu=0.125, memory=512, timeout=24 * 3600, retries=2, volumes={str(DATA): datasets})
 def tree_drive(limit: int = 0) -> dict:
     """The positions that a 3 x 3 calculation scores, for every labelled position
-    where the player would calculate."""
+    where the player would calculate, and material counted at the end of deeper lines."""
     import time
     t0 = time.time()
     shards = list(range(json.loads((DATA / "shards/shards.json").read_text())["shards"]))[:limit or None]
-    gpu = list(tree_replies.map([shards[i::4] for i in range(4) if shards[i::4]]))
-    print(f"replies: {sum(gpu):.0f} GPU-seconds, {time.time() - t0:.0f} s")
+    parts = [shards[i::4] for i in range(4) if shards[i::4]]
+    gpu = []
+    for step in ("replies", "answers"):
+        gpu += tree_replies.starmap([(p, step) for p in parts])
+        print(f"{step}: {sum(gpu):.0f} GPU-seconds so far, {time.time() - t0:.0f} s")
     rows = list(tree_pack.map(shards))
+    list(deep_pack.map(shards))
     info = {"shards": len(shards), "positions": sum(rows), "gpu_seconds": round(sum(gpu)), "seconds": round(time.time() - t0)}
     print(json.dumps(info))
     return info

@@ -343,6 +343,63 @@ def pack_tree(rows: list[dict], replies: list[dict], file: Path) -> None:
     atomic_write_text(file.with_suffix(".val.jsonl"), "".join(held))
 
 
+DEEP = (3, 3, 2)  # the pattern of the deep lines
+
+
+def deep_lines(rows: list[dict], replies: list[dict]):
+    """(row, its number among `rows`, candidate, reply) for every line of a 1500
+    player that goes on after the opponent's reply."""
+    k = data_cfg()["label"]["score"]
+    for i, r in enumerate(rows):
+        if r["rating"] != 1500:
+            continue
+        board = board_of(r)
+        for j, (m, _) in enumerate(r["top"]):
+            b = board.copy(stack=False)
+            b.push_uci(m)
+            if b.is_checkmate() or b.is_stalemate():
+                continue
+            for reply, _ in replies[i * k + j]["top"][:REPLIES]:
+                c = b.copy(stack=False)
+                c.push_uci(reply)
+                if not (c.is_checkmate() or c.is_stalemate()):
+                    yield r, i, j, reply
+
+
+def pack_deep(rows: list[dict], replies: list[dict], answers: list[dict], file: Path) -> None:
+    """`material`: each candidate's value from counting material at the end of the
+    3 x 3 x 2 lines, captures settled, centipawns for the player; a row per row of
+    the shard's calc file, with -32768 for other ratings. Held-out rows are also
+    written as text with the player's answers, for hce.study."""
+    from .calc import MaxCalculation, Settings
+    from .cost import Ledger
+    from .evaluators import make_evaluator
+    k, ev = data_cfg()["label"]["score"], make_evaluator("material")
+    material = np.full((len(rows), k), -32768, np.int16)
+    after: dict[int, dict] = {}
+    for (_, i, j, reply), a in zip(deep_lines(rows, replies), answers, strict=True):
+        after.setdefault(i, {})[rows[i]["top"][j][0], reply] = a["top"]
+    held = []
+    for i, r in enumerate(rows):
+        if r["rating"] != 1500:
+            continue
+        names, board = [m for m, _ in r["top"]], board_of(r)
+
+        def propose(line):
+            first = line[0].uci()
+            top = replies[i * k + names.index(first)]["top"] if len(line) == 1 else after[i][first, line[1].uci()]
+            return [(chess.Move.from_uci(m), p) for m, p in top]
+        moves = [chess.Move.from_uci(m) for m in names]
+        got = MaxCalculation(ev, propose, Settings(prune=False, captures="settle"), Ledger()).run(board, moves, moves[0], DEEP)
+        material[i] = [max(-3000, min(3000, got.scores[m])) for m in moves]
+        if r["split"] == "val":
+            held.append(json.dumps({"fen": board.fen(), "rating": r["rating"], "top": r["top"], "scores": r["scores"],
+                                    "replies": [replies[i * k + j]["top"][:5] for j in range(k)],
+                                    "answers": {f"{m} {x}": top[:3] for (m, x), top in after.get(i, {}).items()}}) + "\n")
+    _save(file, material=material)
+    atomic_write_text(file.with_suffix(".val.jsonl"), "".join(held))
+
+
 # --- fishtest ----------------------------------------------------------------
 
 MOVE = re.compile(r"(?:\d+\.+\s*)?([A-Za-z][\w=+#-]*)\s*(?:\{([^}]*)\})?")

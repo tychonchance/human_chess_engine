@@ -4,7 +4,7 @@ import numpy as np
 from hce.calc import MaxCalculation, Settings, pattern_seconds
 from hce.captures import settle, swap, winning
 from hce.cost import Ledger
-from hce.data import pack_tree, tree_requests
+from hce.data import deep_lines, pack_deep, pack_tree, tree_requests
 from hce.evaluators import make_evaluator
 
 
@@ -95,3 +95,17 @@ def test_calculation_scores_the_settled_position_and_charges_for_settling():
     assert got == ev.evaluate(end) / ev.unit
     assert ledger.ops["scan_board"] == len(steps) and ledger.ops["count_exchange"] == sum(n for _, n in steps)
     assert pattern_seconds((3, 3), ev, 1.0, "settle") > pattern_seconds((3, 3), ev)
+
+
+def test_pack_deep_counts_material_at_the_end_of_longer_lines(tmp_path):
+    fen = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4"
+    row = {"fen": fen, "moves": [], "rating": 1500, "split": "val", "game": "x",
+           "top": [["h5f7", 0.5], ["h5e5", 0.2], ["b1c3", 0.1]], "scores": [900, 0, -800]}
+    replies = [{"top": []}, {"top": [["c6e5", 0.9]]}, {"top": [["f6h5", 0.9], ["g7g6", 0.1]]}]
+    lines = [(j, reply) for _, _, j, reply in deep_lines([row], replies)]
+    assert lines == [(1, "c6e5"), (2, "f6h5"), (2, "g7g6")]
+    answers = [{"top": [["c4f7", 0.5]]}, {"top": [["g1f3", 0.5]]}, {"top": [["h5f7", 0.5]]}]
+    pack_deep([row], replies, answers, tmp_path / "deep_0000.npz")
+    mate, pawn_for_queen, queen = np.load(tmp_path / "deep_0000.npz")["material"][0]
+    assert mate == 3000 and queen == -900
+    assert pawn_for_queen == -900 + 100 - 300 + 100   # ...Nxe5 Bxf7+, and Black takes the bishop
