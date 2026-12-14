@@ -134,6 +134,34 @@ class Trees:
         return v.amin(2).clamp(-3000, 3000)
 
 
+class Deep:
+    """Material counted at the end of deep lines (hce.data.pack_deep), to which a
+    design adds one score per candidate: the quiet position after the opponent's
+    likeliest reply. 1500 players only."""
+
+    def __init__(self, folder: Path, split: str, fraction: float = 1.0):
+        files = sorted(folder.glob("calc_*.npz"))
+        files = files[:max(1, math.ceil(len(files) * fraction))]
+        parts = []
+        for f in files:
+            z, material = np.load(f), np.load(f.with_name(f.name.replace("calc", "deep")))["material"]
+            m = (z["split"] == SPLITS.index(split)) & (material[:, 0] != MISSING)
+            x = feature_rows(f, z["leaf"].reshape(-1, 33), "leaf").reshape(*z["end"].shape, -1)
+            parts.append({"leaf": z["leaf"][m][:, :, 0], "end": z["end"][m][:, :, 0], "features": x[m][:, :, 0],
+                          "material": material[m].astype(np.float32)} | {k: z[k][m] for k in ("score", "policy", "white")})
+        self.a = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+
+    def __len__(self):
+        return len(self.a["score"])
+
+    def values(self, model, idx) -> torch.Tensor:
+        codes, _ = unpack(self.a["leaf"][idx].reshape(-1, 33))
+        sign = torch.from_numpy(np.where(self.a["white"][idx], 1.0, -1.0).astype(np.float32))[:, None]
+        v = model(*tensors((codes, self.a["features"][idx].reshape(len(codes), -1)))).view(len(idx), -1) * sign
+        # A line that ends the game has nothing to add.
+        return torch.from_numpy(self.a["material"][idx]) + torch.where(torch.from_numpy(self.a["end"][idx]) == 0, v, 0.0)
+
+
 def choice_losses(value: torch.Tensor, score: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     """(score loss, expected loss of choosing by these values) for a batch of
     calculations. The second is what the player gives away, as expected score, when
@@ -460,6 +488,8 @@ def train_linear(design: dict, name: str, folder: Path, fraction: float = 1.0, l
                       candidates' scores (hce.data.pack_tree)
         positions     the position after each candidate, scored and ranked
         results       game results alone, Texel-style
+        deep          the same choice, but the design only adds to material counted at
+                      the end of deeper lines, once per candidate
 
     The first two also use Stockfish's scores of fishtest positions."""
     cfg, how = train_cfg(), design["learn"]
@@ -467,9 +497,10 @@ def train_linear(design: dict, name: str, folder: Path, fraction: float = 1.0, l
     rng = np.random.default_rng(cfg["seed"])
     model = LinearModel(design)
     d, t0 = data or Data(folder, fraction), time.time()
-    main = {"calculation": d.trees, "positions": d.lichess, "results": d.games}[how]
-    n = {"calculation": cfg["batch"] // 4, "positions": cfg["batch"] // 4, "results": cfg["batch"]}[how]
-    steps, fi = len(main) // n, None if how == "results" else d.fishtest
+    main = {"calculation": d.trees, "positions": d.lichess, "results": d.games, "deep": d.deep}[how]
+    n = {"calculation": cfg["batch"] // 4, "positions": cfg["batch"] // 4, "results": cfg["batch"], "deep": cfg["batch"] // 4}[how]
+    steps, fi = len(main) // n, None if how in ("results", "deep") else d.fishtest
+    held_out = d.val_deep if how == "deep" else d.val_trees
 
     def step(idx, f):
         if how == "results":
@@ -477,6 +508,8 @@ def train_linear(design: dict, name: str, folder: Path, fraction: float = 1.0, l
         if how == "positions":
             score, rank, fish = losses(model, main.batch(idx), fi.batch(f))
             return cfg["score_weight"] * score + cfg["rank_weight"] * rank + cfg["fishtest_weight"] * fish
+        if how == "deep":
+            return cfg["choice_weight"] * choice_losses(main.values(model, idx), torch.from_numpy(main.a["score"][idx]).float())[1]
         score, choice = choice_losses(main.values(model, idx), torch.from_numpy(main.a["score"][idx]).float())
         x, sign, target = fi.batch(f)
         v = model(*tensors(x)) * torch.from_numpy(sign) / cfg["wdl_scale"]
@@ -487,7 +520,7 @@ def train_linear(design: dict, name: str, folder: Path, fraction: float = 1.0, l
                              ("rounded", cfg["rounded_epochs"], max(cfg["learning_rate"] / 8, design["grain"] / 8))):
         if part == "rounded":
             model.settle()
-            floating = evaluate_trees(model, d.val_trees)
+            floating = evaluate_trees(model, held_out)
             log(f"{name}: floating point, {time.time() - t0:.0f} s: {floating}")
             floats = {k: v.detach().clone() for k, v in model.state_dict().items()}
             model.rounding = True
@@ -502,7 +535,7 @@ def train_linear(design: dict, name: str, folder: Path, fraction: float = 1.0, l
                 loss.backward()
                 opt.step()
                 sched.step()
-    choices = evaluate_trees(model, d.val_trees)
+    choices = evaluate_trees(model, held_out)
     log(f"{name}: whole numbers, {time.time() - t0:.0f} s: {choices}")
     ev = model.to_evaluator(name)
     ev.spec["nominal_leaf"] = nominal_leaf(ev, d.val_lichess)
@@ -523,6 +556,8 @@ class Data:
     games = cached_property(lambda self: Games(False))
     val_lichess = cached_property(lambda self: Lichess(self.folder, "val"))
     val_fishtest = cached_property(lambda self: Fishtest(self.folder, "val"))
+    deep = cached_property(lambda self: Deep(self.calcs, "train", self.fraction))
+    val_deep = cached_property(lambda self: Deep(self.calcs, "val"))
     val_trees = cached_property(lambda self: Trees(self.calcs, "val"))
 
 

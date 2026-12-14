@@ -8,6 +8,7 @@
 #   learn    calculation: from whole 3 x 3 calculations
 #            positions: from the position right after each candidate
 #            results: from game results alone
+#            deep: adds one score per candidate to material at the end of deeper lines
 #   grain    centipawns in one memorised unit: 10 gives mostly one- and two-digit values
 
 [base]
@@ -26,6 +27,10 @@ p2-stage-split10 = {blend = "stage", squares = "rank and file", grain = 10}
 p2-squares = {groups = []}
 p2-stage-squares = {blend = "stage", groups = []}
 p2-stage-squares10 = {blend = "stage", groups = [], grain = 10}
+
+# Added once per candidate to material counted at the end of deep lines.
+p2-add = {learn = "deep"}
+p2-add10 = {learn = "deep", blend = "stage", squares = "rank and file", grain = 10}
 
 # Ablations: the lead design without one feature group, and with squares only.
 p2-no-mobility = {blend = "stage", squares = "rank and file", grain = 10, groups = ["pawns", "king", "threats", "specifics", "tempo"]}
