@@ -7,6 +7,10 @@ the last capture. Replies are assumed to be the opponent's best ("best"), or are
 weighted by likelihood ("expected"). The intuitive move is kept unless another
 candidate beats it by `margin` centipawns.
 
+The intuitive move is worked out first, and a line is dropped as soon as it can no
+longer change the choice (`prune`): once one reply refutes a candidate, its other
+replies need no work. The choice is the same as without pruning.
+
 Every primitive is charged to a Ledger. The evaluator's state is carried along
 each line, so a line is charged only for what its moves change.
 """
@@ -23,6 +27,7 @@ import chess
 from .cost import Ledger, OutOfTime, price
 from .evaluators import Evaluator
 
+INF = float("inf")
 MATE = 100_000  # centipawns; nearer mates score higher
 VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
 
@@ -35,6 +40,7 @@ class Settings:
     backup: str = "best"            # or "expected"
     forcing_replies: bool = False   # add checks and captures to the replies
     recaptures: bool = True
+    prune: bool = True
     margin: float = 0.0             # centipawns
     error_rate: float = 0.0         # chance that one arithmetic step goes wrong
     seed: int = 0
@@ -43,7 +49,8 @@ class Settings:
 @dataclass
 class Result:
     move: chess.Move
-    scores: dict[chess.Move, float] = field(default_factory=dict)  # centipawns, for the mover
+    scores: dict[chess.Move, float] = field(default_factory=dict)  # centipawns, for the mover;
+    # with pruning, a rejected candidate's score is only an upper bound
     leaves: int = 0
     finished: bool = True
 
@@ -61,7 +68,7 @@ def pattern_seconds(pattern: tuple[int, ...], ev: Evaluator, scale: float = 1.0)
             ops[op] += n * nodes
     ops["bookkeeping"] += nodes
     ops["compare_branch"] += nodes
-    for op, n in ev.score_ops().items():
+    for op, n in ev.nominal_leaf_ops().items():
         ops[op] += n * nodes
     return price(ops, scale)
 
@@ -85,20 +92,24 @@ class MaxCalculation:
         self.rng = random.Random(f"{self.s.seed} {board.fen()}")
         self.root, self.us = board.copy(), board.turn
         self.pattern = pattern
+        self._pruning = self.s.prune and self.s.backup == "best"
         scores: dict[chess.Move, float] = {}
         try:
             state = self.ev.start(self.root)
-            for m in pool:
-                scores[m] = self._child(self.root, state, 0, m, [], 1)
+            floor = -INF  # what a candidate must beat to be chosen
+            for m in [intuitive] + [m for m in pool if m != intuitive]:
+                scores[m] = self._child(self.root, state, 0, m, [], 1, floor if self._pruning else -INF, INF)
+                floor = max(floor, scores[m] + (self.s.margin if m == intuitive else 0))
         except OutOfTime:
             return Result(intuitive, scores, self.leaves, finished=False)
         best = max(pool, key=lambda m: scores[m])  # first of equals: the likelier move
         move = best if scores[best] - scores[intuitive] > self.s.margin else intuitive
         return Result(move, scores, self.leaves)
 
-    # Scores below are in centipawns from the point of view of the root's mover.
+    # Scores below are in centipawns from the point of view of the root's mover. A
+    # score at or below `lo`, or at or above `hi`, cannot change the choice.
 
-    def _child(self, board, state, slip, m, line, depth) -> float:
+    def _child(self, board, state, slip, m, line, depth, lo, hi) -> float:
         ops = self.ev.move_ops(board, m)
         self.ledger.charge(Counter(make_unmake_move=1) + ops)
         # Carried along the line: the evaluator's totals, plus the best score so
@@ -109,11 +120,11 @@ class MaxCalculation:
         capture = board.is_capture(m)
         board.push(m)
         try:
-            return self._node(board, new, slip, line + [m], depth, m.to_square if capture else None)
+            return self._node(board, new, slip, line + [m], depth, m.to_square if capture else None, lo, hi)
         finally:
             board.pop()
 
-    def _node(self, board, state, slip, line, depth, captured_on) -> float:
+    def _node(self, board, state, slip, line, depth, captured_on, lo, hi) -> float:
         if board.is_checkmate():
             return (MATE - depth) * (-1 if board.turn == self.us else 1)
         if board.is_stalemate() or board.is_insufficient_material() or board.is_repetition(3) \
@@ -130,7 +141,15 @@ class MaxCalculation:
             moves = moves + [(m, 0.0) for m in forcing(board) if m not in have]
         values = []
         for m, p in moves:
-            values.append((self._child(board, state, slip, m, line, depth + 1), p))
+            v = self._child(board, state, slip, m, line, depth + 1, lo, hi)
+            values.append((v, p))
+            if self._pruning:
+                if ours:
+                    lo = max(lo, v)
+                else:
+                    hi = min(hi, v)
+                if lo >= hi:
+                    break
         if ours:
             return max(v for v, _ in values)
         total = sum(p for _, p in values)
@@ -141,7 +160,7 @@ class MaxCalculation:
 
     def _leaf(self, board, state, slip, depth, captured_on) -> float:
         self.leaves += 1
-        ops = self.ev.score_ops()
+        ops = self.ev.leaf_ops(state)
         self.ledger.charge(Counter(bookkeeping=1, compare_branch=1) + ops)
         slip += self._slips(ops["add_subtract"] + ops["multiply"])
         v = self.ev.score(state) / self.ev.unit

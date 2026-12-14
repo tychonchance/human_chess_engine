@@ -37,8 +37,8 @@ def meter(ev: Evaluator) -> dict:
     propose = Counter(propose_candidates=1)
     critical = calc_cfg()["time"]["expected_critical"]
     out = {"name": ev.name, **ev.memory(), "numbers_held": ev.numbers_held,
-           "ops_per_evaluation": sum(full.values()), "ops_per_move_change": sum((move + ev.score_ops()).values()),
-           "seconds_per_evaluation": price(full), "seconds_per_move_change": price(move + ev.score_ops())}
+           "ops_per_evaluation": sum(full.values()), "ops_per_move_change": sum((move + ev.nominal_leaf_ops()).values()),
+           "seconds_per_evaluation": price(full), "seconds_per_move_change": price(move + ev.nominal_leaf_ops())}
     out["patterns"] = {}
     for name, p in calc_cfg()["patterns"].items():
         p = tuple(p)

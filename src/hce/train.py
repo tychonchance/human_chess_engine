@@ -1,6 +1,7 @@
 """Train an evaluator from the Phase 1 data.
 
     python -m hce.train tapered weights/tapered-p1.json [--data data/phase1] [--fraction 1.0]
+    python -m hce.train linear weights/NAME.json     # a design of config/linear.toml, by name
 
 Two targets (config/train.toml): the expected score of a position, and the
 ranking of each position's candidates, where every pair counts by how much their
@@ -16,24 +17,43 @@ import json
 import math
 import time
 import tomllib
+from collections import Counter
 from functools import cache
 from pathlib import Path
 
+import chess
 import numpy as np
 import torch
 import torch.nn.functional as F
 
+from . import features
 from .config import ROOT, git_commit, stable_hash
 from .data import SPLITS, unpack
 from .evaluators import MAX_PHASE, PHASE, Tapered
 from .io import atomic_write_text
+from .linear import HEADS, STAGES, Linear
 
 MISSING = -32768
+UNSURE = 0.63  # the own-sense trigger's threshold at 1500 (Gate 0)
 
 
 @cache
 def train_cfg() -> dict:
     return tomllib.loads((ROOT / "config/train.toml").read_text())
+
+
+def feature_rows(file: Path, rows: np.ndarray, name: str) -> np.ndarray:
+    """hce.features.matrix of packed positions, cached beside the data."""
+    cache_file = file.parent / "features" / f"{file.stem}-{name}-{FEATURES_HASH}.npy"
+    if not cache_file.exists():
+        cache_file.parent.mkdir(exist_ok=True)
+        tmp = cache_file.with_name("." + cache_file.name)
+        np.save(tmp, features.matrix(*unpack(rows)))
+        tmp.replace(cache_file)
+    return np.load(cache_file)
+
+
+FEATURES_HASH = stable_hash(Path(features.__file__).read_text())
 
 
 class Lichess:
@@ -47,17 +67,20 @@ class Lichess:
             z = np.load(f)
             m = z["split"] == SPLITS.index(split)
             parts.append({k: z[k][m] for k in ("root", "after", "score", "policy", "rating")})
+            k = z["after"].shape[1]
+            parts[-1]["features"] = feature_rows(f, z["after"].reshape(-1, 33), "after").reshape(len(m), k, -1)[m]
         self.a = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
 
     def __len__(self):
         return len(self.a["score"])
 
     def batch(self, idx):
-        """(codes [n*k, 64], sign [n*k] of the mover, scores [n, k], valid [n, k])."""
+        """((codes [n*k, 64], features), sign [n*k] of the mover, scores [n, k], valid [n, k])."""
         after, score = self.a["after"][idx], self.a["score"][idx]
         codes, white_next = unpack(after.reshape(-1, 33))
         # The side to move after a candidate is the mover's opponent.
-        return codes, np.where(white_next, -1.0, 1.0).astype(np.float32), score, score != MISSING
+        x = codes, self.a["features"][idx].reshape(len(codes), -1)
+        return x, np.where(white_next, -1.0, 1.0).astype(np.float32), score, score != MISSING
 
 
 class Fishtest:
@@ -68,16 +91,21 @@ class Fishtest:
         for f in files:
             z = np.load(f)
             m = z["split"] == SPLITS.index(split)
-            parts.append((z["root"][m], z["score"][m]))
+            parts.append((z["root"][m], z["score"][m], feature_rows(f, z["root"], "root")[m]))
         self.root = np.concatenate([p[0] for p in parts])
         self.score = np.concatenate([p[1] for p in parts])
+        self.features = np.concatenate([p[2] for p in parts])
 
     def __len__(self):
         return len(self.score)
 
     def batch(self, idx):
         codes, white = unpack(self.root[idx])
-        return codes, np.where(white, 1.0, -1.0).astype(np.float32), self.score[idx].astype(np.float32)
+        return (codes, self.features[idx]), np.where(white, 1.0, -1.0).astype(np.float32), self.score[idx].astype(np.float32)
+
+
+def tensors(x) -> tuple[torch.Tensor, torch.Tensor]:
+    return torch.from_numpy(x[0]).long(), torch.from_numpy(x[1]).float()
 
 
 class TaperedModel(torch.nn.Module):
@@ -100,7 +128,7 @@ class TaperedModel(torch.nn.Module):
         self.register_buffer("sign", torch.tensor(sign))
         self.register_buffer("phase", torch.tensor(phase))
 
-    def forward(self, codes: torch.Tensor) -> torch.Tensor:
+    def forward(self, codes: torch.Tensor, _features=None) -> torch.Tensor:
         squares = torch.arange(64, device=codes.device)
         i, s = self.index[codes, squares], self.sign[codes, squares]
         phase = self.phase[codes].sum(1).clamp(max=MAX_PHASE) / MAX_PHASE
@@ -128,14 +156,105 @@ class TaperedModel(torch.nn.Module):
                 w[:192] = torch.tensor(t, dtype=torch.float32).flatten()
 
 
+class LinearModel(torch.nn.Module):
+    """hce.linear.Linear in floating point, in centipawns, White's view. `design` is
+    an entry of config/linear.toml."""
+
+    def __init__(self, design: dict):
+        super().__init__()
+        self.design, h = design, len(HEADS[design["blend"]])
+        self.split = design["squares"] == "rank and file"
+        base = TaperedModel()
+        for k in ("index", "sign", "phase"):
+            self.register_buffer(k, getattr(base, k))
+        piece = torch.tensor([100.0, 300, 300, 500, 900, 0])
+        if self.split:
+            self.piece = torch.nn.Parameter(piece.repeat(h, 1))
+            self.rank = torch.nn.Parameter(torch.zeros(h, 6, 8))
+            self.file = torch.nn.Parameter(torch.zeros(h, 6, 4))
+        else:
+            self.table = torch.nn.Parameter(piece.repeat_interleave(32).view(6, 32).repeat(h, 1, 1))
+        self.extra = torch.nn.Parameter(torch.zeros(h, features.SIZE))
+        mask = torch.zeros(features.SIZE)
+        for g in design["groups"]:
+            mask[features.SLICE[g]] = 1
+        self.register_buffer("mask", mask)
+        self.rounding = False
+
+    def q(self, w):
+        """Weights as a human would memorise them, once rounding is in the loop."""
+        g = self.design["grain"]
+        return w + (torch.round(w / g) * g - w).detach() if self.rounding else w
+
+    def tables(self):
+        if self.split:
+            return self.q(self.piece)[:, :, None, None] + self.q(self.rank)[:, :, :, None] + self.q(self.file)[:, :, None, :]
+        return self.q(self.table)
+
+    def forward(self, codes, extra):
+        squares = torch.arange(64)
+        i, s = self.index[codes, squares], self.sign[codes, squares]
+        phase = self.phase[codes].sum(1).clamp(max=MAX_PHASE)
+        h = len(HEADS[self.design["blend"]])
+        t = torch.cat([self.tables().reshape(h, 192), torch.zeros(h, 1)], 1)
+        v = [(t[j][i] * s).sum(1) + extra @ (self.q(self.extra[j]) * self.mask) for j in range(h)]
+        if self.design["blend"] == "taper":
+            return v[0] * phase / MAX_PHASE + v[1] * (1 - phase / MAX_PHASE)
+        return torch.where(phase >= STAGES[0], v[0], torch.where(phase >= STAGES[1], v[1], v[2]))
+
+    def penalty(self):
+        t = self.tables().reshape(-1, 6, 8, 4)
+        pieces, pawns = t[:, 1:], t[:, 0, 1:7]
+        return (pieces.diff(dim=2) ** 2).sum() + (pieces.diff(dim=3) ** 2).sum() \
+            + (pawns.diff(dim=1) ** 2).sum() + (pawns.diff(dim=2) ** 2).sum() + (self.extra ** 2).sum()
+
+    def settle(self):
+        """Move what rank, file and piece values share into the piece value, so the
+        memorised numbers are small: each piece's rank and file values centre on 0."""
+        if not self.split:
+            return
+        with torch.no_grad():
+            for part, rows in ((self.rank, slice(None)), (self.file, slice(None))):
+                for t in range(5):
+                    r = slice(1, 7) if t == 0 and part is self.rank else rows
+                    mean = part[:, t, r].mean(1, keepdim=True)
+                    part[:, t, r] -= mean
+                    self.piece[:, t] += mean[:, 0]
+            self.rank[:, 0, 0] = self.rank[:, 0, 7] = 0
+
+    def to_evaluator(self, name: str) -> Linear:
+        g = self.design["grain"]
+
+        def ints(w):
+            return torch.round(w.detach() / g).int().tolist()
+        heads = []
+        for j in range(len(HEADS[self.design["blend"]])):
+            if self.split:
+                sq = {"piece": ints(self.piece[j]), "rank": ints(self.rank[j]), "file": ints(self.file[j])}
+            else:
+                t = ints(self.table[j])
+                t[0][:4] = t[0][28:] = [0] * 4
+                sq = {"table": t}
+            w = ints(self.extra[j])
+            heads.append({"squares": sq, "features": {k: w[features.SLICE[k]] for k in self.design["groups"]}})
+        return Linear({"kind": "linear", "name": name, **self.design, "heads": heads})
+
+
 MODELS = {"tapered": TaperedModel}
+
+
+def designs() -> dict:
+    """The linear designs of config/linear.toml: each entry changes the base design."""
+    cfg = tomllib.loads((ROOT / "config/linear.toml").read_text())
+    return {name: cfg["base"] | change for name, change in cfg["designs"].items()}
 
 
 def losses(model, li, fi=None) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """(score loss, ranking loss, fishtest score loss) for one batch of each."""
     scale = train_cfg()["wdl_scale"]
-    codes, sign, score, valid = (torch.from_numpy(np.asarray(x)) for x in li)
-    v = (model(codes.long()) * sign).view(score.shape) / scale
+    x, *rest = li
+    sign, score, valid = (torch.from_numpy(np.asarray(r)) for r in rest)
+    v = (model(*tensors(x)) * sign).view(score.shape) / scale
     target = torch.sigmoid(score.float() / scale)
     score_loss = F.binary_cross_entropy_with_logits(v[valid], target[valid])
     rank, weight = v.new_zeros(()), v.new_zeros(())
@@ -149,8 +268,9 @@ def losses(model, li, fi=None) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor
     rank = rank / weight.clamp(min=1e-6)
     fish = v.new_zeros(())
     if fi is not None:
-        codes, sign, score = (torch.from_numpy(x) for x in fi)
-        fish = F.binary_cross_entropy_with_logits(model(codes.long()) * sign / scale, torch.sigmoid(score / scale))
+        x, *rest = fi
+        sign, score = (torch.from_numpy(r) for r in rest)
+        fish = F.binary_cross_entropy_with_logits(model(*tensors(x)) * sign / scale, torch.sigmoid(score / scale))
     return score_loss, rank, fish
 
 
@@ -161,18 +281,20 @@ def evaluate(model, lichess: Lichess, fishtest: Fishtest | None, batch: int = 32
     `picks_best`: the evaluator's favourite among the candidates is within 10
     centipawns of the best of them, judged on the position right after each
     candidate. `intuition_best` is the same for the likeliest move. `critical`
-    restricts both to positions where intuition loses 50 centipawns or more.
+    restricts both to positions where intuition loses 50 centipawns or more, and
+    `unsure` to those where the player would calculate (the own-sense trigger).
+    `rank_correlation` is Kendall's, over each position's pairs of candidates.
     """
     tot, n = np.zeros(3), 0
-    ev_ok, in_ok, crit, ratings = [], [], [], []
+    ev_ok, in_ok, crit, ratings, unsure, agree = [], [], [], [], [], []
     for s in range(0, len(lichess), batch):
         idx = np.arange(s, min(s + batch, len(lichess)))
         li = lichess.batch(idx)
         fi = fishtest.batch(np.arange(s % max(1, len(fishtest)), min(len(fishtest), s % len(fishtest) + batch))) if fishtest else None
         tot += np.array([float(x) for x in losses(model, li, fi)]) * len(idx)
         n += len(idx)
-        codes, sign, score, valid = li
-        v = (model(torch.from_numpy(codes).long()).numpy() * sign).reshape(score.shape)
+        x, sign, score, valid = li
+        v = (model(*tensors(x)).numpy() * sign).reshape(score.shape)
         v = np.where(valid, v, -np.inf)
         sc = np.where(valid, score.astype(np.int32), -10**6)
         best, rows = sc.max(1), np.arange(len(sc))
@@ -180,10 +302,17 @@ def evaluate(model, lichess: Lichess, fishtest: Fishtest | None, batch: int = 32
         in_ok.append(best - sc[:, 0] <= 10)
         crit.append(best - sc[:, 0] >= 50)
         ratings.append(lichess.a["rating"][idx])
-    ev_ok, in_ok, crit, ratings = map(np.concatenate, (ev_ok, in_ok, crit, ratings))
+        unsure.append(lichess.a["policy"][idx, 0] < UNSURE)
+        for a in range(score.shape[1]):
+            for b in range(a + 1, score.shape[1]):
+                both = valid[:, a] & valid[:, b] & (score[:, a] != score[:, b])
+                agree.append(np.sign(v[both, a] - v[both, b]) * np.sign(sc[both, a] - sc[both, b]))
+    ev_ok, in_ok, crit, ratings, unsure = map(np.concatenate, (ev_ok, in_ok, crit, ratings, unsure))
     out = {"score_loss": tot[0] / n, "rank_loss": tot[1] / n, "fishtest_loss": tot[2] / n, "positions": n,
            "picks_best": ev_ok.mean(), "intuition_best": in_ok.mean(),
-           "critical_share": crit.mean(), "critical_picks_best": ev_ok[crit].mean()}
+           "critical_share": crit.mean(), "critical_picks_best": ev_ok[crit].mean(),
+           "unsure_share": unsure.mean(), "unsure_picks_best": ev_ok[unsure].mean(),
+           "unsure_intuition_best": in_ok[unsure].mean(), "rank_correlation": np.concatenate(agree).mean()}
     for r in np.unique(ratings):
         out[f"picks_best_{r}"], out[f"intuition_best_{r}"] = ev_ok[ratings == r].mean(), in_ok[ratings == r].mean()
     return {k: round(float(v), 5) for k, v in out.items()}
@@ -223,19 +352,98 @@ def train(kind: str, folder: Path, name: str, fraction: float = 1.0, log=print):
                 "seconds": round(time.time() - t0)}
 
 
+def nominal_leaf(ev: Linear, lichess: Lichess, n: int = 300) -> dict:
+    """Average primitives to score a leaf, over held-out candidates each followed by
+    a random reply: what the time strategy plans with."""
+    rng, total, count = np.random.default_rng(0), Counter(), 0
+    for i in range(n):
+        codes, white = unpack(lichess.a["after"][i, :1])
+        board = chess.Board.empty()
+        for sq, c in enumerate(codes[0].tolist()):
+            if c:
+                board.set_piece_at(sq, chess.Piece((c - 1) % 6 + 1, c <= 6))
+        board.turn = bool(white[0])
+        state = ev.start(board)
+        for _ in range(2):
+            moves = list(board.legal_moves)
+            if not moves:
+                break
+            m = moves[rng.integers(len(moves))]
+            state = ev.advance(state, board, m)
+            board.push(m)
+        total += ev.leaf_ops(state)
+        count += 1
+    return {k: round(v / count, 2) for k, v in total.items()}
+
+
+def train_linear(design: dict, name: str, folder: Path, fraction: float = 1.0, log=print, data=None):
+    """Fit a design, then keep fitting with the rounded weights in the loop."""
+    cfg = train_cfg()
+    torch.manual_seed(cfg["seed"])
+    rng = np.random.default_rng(cfg["seed"])
+    model = LinearModel(design)
+    li, fi, *val = data or load_all(folder, fraction)
+    n, t0 = cfg["batch"] // 4, time.time()
+    steps = len(li) // n
+    floating = None
+    for stage_, epochs, lr in (("float", cfg["epochs"], cfg["learning_rate"]),
+                               ("rounded", cfg["rounded_epochs"], max(cfg["learning_rate"] / 8, design["grain"] / 8))):
+        if stage_ == "rounded":
+            model.settle()
+            floating = evaluate(model, *val)
+            log(f"floating point, {time.time() - t0:.0f} s: {floating}")
+            floats = {k: v.detach().clone() for k, v in model.state_dict().items()}
+            model.rounding = True
+        opt = torch.optim.Adam(model.parameters(), lr=lr)
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps * epochs)
+        for _ in range(epochs):
+            order, forder = rng.permutation(len(li)), rng.permutation(len(fi))
+            for s in range(steps):
+                f = forder[(s * cfg["batch"]) % len(forder):][:cfg["batch"]]
+                score, rank, fish = losses(model, li.batch(order[s * n:(s + 1) * n]), fi.batch(f))
+                loss = cfg["score_weight"] * score + cfg["rank_weight"] * rank + cfg["fishtest_weight"] * fish \
+                    + cfg["smoothness"] * model.penalty()
+                opt.zero_grad()
+                loss.backward()
+                opt.step()
+                sched.step()
+    integer = evaluate(model, *val)
+    log(f"whole numbers, {time.time() - t0:.0f} s: {integer}")
+    ev = model.to_evaluator(name)
+    ev.spec["nominal_leaf"] = nominal_leaf(ev, val[0])
+    report = {"float": floating, "integer": integer, "train_positions": [len(li), len(fi)],
+              "seconds": round(time.time() - t0)}
+    return ev, report, floats
+
+
+def load_all(folder: Path, fraction: float = 1.0):
+    return Lichess(folder, "train", fraction), Fishtest(folder, "train", fraction), Lichess(folder, "val"), Fishtest(folder, "val")
+
+
+def save(ev, out: Path, folder: Path, report: dict) -> None:
+    manifest = folder / "manifest.json"
+    files = train_cfg() | ({"designs": designs()} if ev.export()["kind"] == "linear" else {})
+    prov = {"commit": git_commit(), "config_hash": stable_hash(files), "seed": train_cfg()["seed"],
+            "data_hash": json.loads(manifest.read_text())["data_hash"] if manifest.exists() else None}
+    atomic_write_text(out, json.dumps(ev.export() | {"report": report, "provenance": prov}) + "\n")
+    print(f"wrote {out}", flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("kind", choices=sorted(MODELS))
-    ap.add_argument("out", type=Path)
+    ap.add_argument("kind", choices=sorted(MODELS) + ["linear"])
+    ap.add_argument("out", type=Path, nargs="+")
     ap.add_argument("--data", type=Path, default=ROOT / "data" / "phase1")
     ap.add_argument("--fraction", type=float, default=1.0)
     a = ap.parse_args()
-    ev, report = train(a.kind, a.data, a.out.stem, a.fraction)
-    manifest = a.data / "manifest.json"
-    prov = {"commit": git_commit(), "config_hash": stable_hash(train_cfg()), "seed": train_cfg()["seed"],
-            "data_hash": json.loads(manifest.read_text())["data_hash"] if manifest.exists() else None}
-    atomic_write_text(a.out, json.dumps(ev.export() | {"report": report, "provenance": prov}) + "\n")
-    print(f"wrote {a.out}")
+    if a.kind == "linear":
+        data = load_all(a.data, a.fraction)
+        for out in a.out:
+            ev, report, _ = train_linear(designs()[out.stem], out.stem, a.data, data=data)
+            save(ev, out, a.data, report)
+    else:
+        ev, report = train(a.kind, a.data, a.out[0].stem, a.fraction)
+        save(ev, a.out[0], a.data, report)
 
 
 if __name__ == "__main__":

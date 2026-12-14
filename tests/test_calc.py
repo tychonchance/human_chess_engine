@@ -73,7 +73,7 @@ def test_ledger_matches_the_plan_when_nothing_is_captured():
     def propose(line):
         return [(chess.Move.from_uci(m), 1.0) for m in ("g8f6", "b8c6", "e7e6")]
     ledger = Ledger()
-    MaxCalculation(Material(), propose, Settings(), ledger).run(board, quiet, quiet[0], (3, 3))
+    MaxCalculation(Material(), propose, Settings(prune=False), ledger).run(board, quiet, quiet[0], (3, 3))
     plan = pattern_seconds((3, 3), Material())
     assert ledger.ops["make_unmake_move"] == 12 and ledger.ops["propose_candidates"] == 3
     assert ledger.seconds == plan
@@ -92,8 +92,8 @@ def test_expected_backup_weights_replies():
 
 
 def test_slips_are_repeatable_and_off_by_default():
-    exact = run(MIDGAME, (99, 3))[0].scores
-    a, b = (run(MIDGAME, (99, 3), error_rate=0.5)[0].scores for _ in range(2))
+    exact = run(MIDGAME, (99, 3), prune=False)[0].scores
+    a, b = (run(MIDGAME, (99, 3), prune=False, error_rate=0.5)[0].scores for _ in range(2))
     assert a == b != exact
 
 
@@ -120,3 +120,25 @@ def test_choose_pattern():
     assert choose_pattern(50, cost) is None
     assert choose_pattern(250, cost) == "medium"
     assert choose_pattern(9999, cost) == "large"
+
+
+def test_pruning_never_changes_the_choice():
+    import random
+    rng, board, saved = random.Random(5), chess.Board(), 0
+    for _ in range(150):
+        if board.is_game_over():
+            board = chess.Board()
+        board.push(rng.choice(list(board.legal_moves)))
+        moves = list(board.legal_moves)[:4]
+        if len(moves) < 2:
+            continue
+        for margin in (0, 50):
+            got = []
+            for prune in (True, False):
+                ledger = Ledger()
+                res = MaxCalculation(Material(), everything(board), Settings(margin=margin, prune=prune), ledger).run(
+                    board, moves, moves[-1], (4, 4, 3))
+                got.append((res.move, ledger.seconds))
+            assert got[0][0] == got[1][0]
+            saved += got[1][1] - got[0][1]
+    assert saved > 0

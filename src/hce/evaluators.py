@@ -12,6 +12,8 @@ supports the ways a human would use it:
     breakdown(board)          per-term values that add up to the score
     move_ops(board, m)        primitives a human performs to advance over m
     score_ops()               primitives to turn a state into a score
+    leaf_ops(state)           the same at the end of a line, with whatever the
+                              evaluator must look for there (default: score_ops)
     full_ops(board)           primitives to evaluate from nothing
     memory()                  values and digits to memorise
     export()                  plain data for the manual (see hce.manual)
@@ -101,6 +103,14 @@ class Evaluator(ABC):
     def delta(self, board, m) -> int:
         s = self.start(board)
         return self.score(self.advance(s, board, m)) - self.score(s)
+
+    def leaf_ops(self, state) -> Counter:
+        """Primitives to score the end of a line that began at the root."""
+        return self.score_ops()
+
+    def nominal_leaf_ops(self) -> Counter:
+        """Typical cost of scoring a leaf, for planning."""
+        return self.score_ops()
 
     def nominal_move_ops(self) -> Counter:
         """Typical cost of one move, for planning: a quiet knight move."""
@@ -349,5 +359,8 @@ def make_evaluator(spec: str) -> Evaluator:
         return SmallNet.random()
     file = ROOT / spec
     if file.suffix == ".json" and file.exists():
+        if json.loads(file.read_text())["kind"] == "linear":
+            from .linear import Linear
+            return Linear.load(file)
         return Tapered.load(file)
     raise ValueError(f"unknown evaluator {spec!r}")
