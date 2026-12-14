@@ -3,9 +3,10 @@
     modal run -m hce.cloud::check             # engines work in the image
     python -m hce.cloud play jobs.json [usd]  # start matches; prints a call id
     python -m hce.cloud data                  # build the datasets of config/data.toml
+    python -m hce.cloud tree                  # the positions a calculation scores (Phase 2)
     python -m hce.cloud status [call id]      # has it finished, and with what result
     python -m hce.cloud pull <run>            # copy match results to this Mac
-    python -m hce.cloud pull-data             # copy the finished datasets to this Mac
+    python -m hce.cloud pull-data [phase2]    # copy the finished datasets to this Mac
     python -m hce.cloud cost <run>            # what the run's chunks cost
 
 `play` and `data` deploy the current commit and start it on Modal, so nothing
@@ -312,6 +313,67 @@ def data_finish(extra: dict) -> dict:
     return m
 
 
+@app.function(image=build(""), gpu="A10", cpu=8.0, memory=12288, timeout=3 * 3600, retries=3,
+              max_containers=4, scaledown_window=15, volumes={str(DATA): datasets})
+def tree_replies(shards: list[int]) -> float:
+    """The intuition model's replies to every candidate, from the AGPL batch program."""
+    import time
+    from hce import data, players
+    datasets.reload()
+    t0, folder, out = time.time(), DATA / "shards", DATA / "tree"
+    todo = [i for i in shards if not (out / f"{i:04d}.replies.jsonl").exists()]
+    if not todo:
+        return 0.0
+    sizes = []
+    with open("/tmp/in", "w") as g:  # one run of the program, so that the model loads once
+        for i in todo:
+            reqs = data.tree_requests(data.tree_rows(i, folder))
+            sizes.append(len(reqs))
+            g.writelines(json.dumps(r) + "\n" for r in reqs)
+    maia = players.maia(1500) | {"device": "cuda"}
+    subprocess.run([sys.executable, f"{HOME}/agpl/maia_policy/maia_policy_batch.py", "/tmp/in", "/tmp/out",
+                    "--top", "5", "--batch", "512", "--workers", "14",
+                    "--", *players.maia_command(maia, 1)[1:]], check=True)
+    out.mkdir(exist_ok=True)
+    with open("/tmp/out") as f:
+        for i, n in zip(todo, sizes):
+            tmp = out / f"{i:04d}.part"
+            tmp.write_text("".join(next(f) for _ in range(n)))
+            tmp.replace(out / f"{i:04d}.replies.jsonl")
+    datasets.commit()
+    return time.time() - t0
+
+
+@app.function(image=image, cpu=1.0, memory=2048, timeout=3600, retries=3, max_containers=80,
+              scaledown_window=15, volumes={str(DATA): datasets})
+def tree_pack(shard: int) -> int:
+    from hce import data
+    from hce.io import read_jsonl
+    file = DATA / "phase2" / f"tree_{shard:04d}.npz"
+    datasets.reload()
+    rows = data.tree_rows(shard, DATA / "shards")
+    if not file.with_suffix(".val.jsonl").exists():
+        file.parent.mkdir(exist_ok=True)
+        data.pack_tree(rows, read_jsonl(DATA / "tree" / f"{shard:04d}.replies.jsonl"), file)
+        datasets.commit()
+    return len(rows)
+
+
+@app.function(image=image, cpu=0.125, memory=512, timeout=24 * 3600, retries=2, volumes={str(DATA): datasets})
+def tree_drive(limit: int = 0) -> dict:
+    """The positions that a 3 x 3 calculation scores, for every labelled position
+    where the player would calculate."""
+    import time
+    t0 = time.time()
+    shards = list(range(json.loads((DATA / "shards/shards.json").read_text())["shards"]))[:limit or None]
+    gpu = list(tree_replies.map([shards[i::4] for i in range(4) if shards[i::4]]))
+    print(f"replies: {sum(gpu):.0f} GPU-seconds, {time.time() - t0:.0f} s")
+    rows = list(tree_pack.map(shards))
+    info = {"shards": len(shards), "positions": sum(rows), "gpu_seconds": round(sum(gpu)), "seconds": round(time.time() - t0)}
+    print(json.dumps(info))
+    return info
+
+
 @app.function(image=image, cpu=0.125, memory=512, timeout=24 * 3600, retries=2, volumes={str(DATA): datasets})
 def data_drive(limit: int = 0) -> dict:
     """Build both datasets. `limit` > 0 stops after that many Lichess shards and
@@ -367,9 +429,9 @@ def status(call: str | None = None) -> None:
         print(c["id"], c["function"], out if call else out[:200])
 
 
-def pull_data() -> None:
+def pull_data(folder: str = "phase1") -> None:
     from hce.config import ROOT
-    subprocess.run([str(Path(sys.executable).parent / "modal"), "volume", "get", "--force", "hce-data", "phase1",
+    subprocess.run([str(Path(sys.executable).parent / "modal"), "volume", "get", "--force", "hce-data", folder,
                     str(ROOT / "data")], check=True)
 
 
@@ -401,8 +463,8 @@ def cost(run: str) -> None:
 def main(cmd: str, *args: str) -> None:
     if cmd == "play":  # above $10, get Tycho's agreement first
         start("drive", json.loads(Path(args[0]).read_text()), float(args[1]) if len(args) > 1 else 10.0)
-    elif cmd == "data":
-        start("data_drive", int(args[0]) if args else 0)
+    elif cmd in ("data", "tree"):
+        start(f"{cmd}_drive", int(args[0]) if args else 0)
     else:
         {"status": status, "pull": pull, "pull-data": pull_data, "cost": cost}[cmd](*args)
 

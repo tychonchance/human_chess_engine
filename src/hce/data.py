@@ -276,6 +276,72 @@ def pack_lichess(shard: int, folder: Path, out: Path) -> None:
     _save(file, **a)
 
 
+# --- the positions a calculation scores (Phase 2) ------------------------------
+
+UNSURE = 0.63   # the own-sense trigger's threshold at 1500 (Gate 0)
+REPLIES = 3
+
+
+def tree_rows(shard: int, folder: Path) -> list[dict]:
+    """The shard's positions where the player would calculate and every candidate
+    has a score: {fen, moves, rating, split, game, top, scores}."""
+    k, out = data_cfg()["label"]["score"], []
+    for row, lab in zip(read_jsonl(folder / f"{shard:04d}.positions.jsonl"),
+                        read_jsonl(folder / f"{shard:04d}.labels.jsonl"), strict=True):
+        if lab["top"][0][1] < UNSURE and len(lab["scores"]) == k and None not in lab["scores"]:
+            out.append({x: row[x] for x in ("fen", "moves", "rating", "split", "game")}
+                       | {"top": lab["top"][:k], "scores": lab["scores"]})
+    return out
+
+
+def tree_requests(rows: list[dict]) -> list[dict]:
+    """One request for the intuition model's replies per candidate, in order."""
+    return [{"fen": r["fen"], "moves": r["moves"] + [m], "elo": r["rating"]} for r in rows for m, _ in r["top"]]
+
+
+def pack_tree(rows: list[dict], replies: list[dict], file: Path) -> None:
+    """Arrays with a row per position: the quiet position at the end of each of the
+    3 x 3 lines (after hce.captures.settle), `end` (0 a position to score, 1 mate
+    for the mover, -1 mate against, 2 a draw, 3 no such reply), and the candidates'
+    scores and probabilities. Held-out rows are also written as text, with their
+    moves, for hce.study."""
+    from .captures import settle
+    n, k = len(rows), data_cfg()["label"]["score"]
+    a = {"leaf": np.zeros((n, k, REPLIES, 33), np.uint8), "end": np.full((n, k, REPLIES), 3, np.int8),
+         "score": np.array([r["scores"] for r in rows], np.int16),
+         "policy": np.array([[p for _, p in r["top"]] for r in rows], np.float32),
+         "rating": np.array([r["rating"] for r in rows], np.int16),
+         "split": np.array([SPLITS.index(r["split"]) for r in rows], np.uint8)}
+    held = []
+    for i, r in enumerate(rows):
+        board = board_of(r)
+        us, mine = board.turn, replies[i * k:(i + 1) * k]
+        for j, (m, _) in enumerate(r["top"]):
+            b = board.copy(stack=False)
+            b.push_uci(m)
+            if b.is_checkmate() or b.is_stalemate():
+                a["end"][i, j, 0] = 1 if b.is_checkmate() else 2
+                mine[j]["top"] = []
+            for x, (reply, _) in enumerate(mine[j]["top"][:REPLIES]):
+                c = b.copy(stack=False)
+                c.push_uci(reply)
+                for move, _ in settle(c):
+                    if move:
+                        c.push(move)
+                if c.is_checkmate():
+                    a["end"][i, j, x] = -1 if c.turn == us else 1
+                elif c.is_stalemate() or c.is_insufficient_material():
+                    a["end"][i, j, x] = 2
+                else:
+                    a["end"][i, j, x] = 0
+                    a["leaf"][i, j, x] = np.frombuffer(pack(c), np.uint8)
+        if r["split"] == "val":
+            held.append(json.dumps({"fen": board.fen(), "rating": r["rating"], "top": r["top"], "scores": r["scores"],
+                                    "replies": [q["top"][:5] for q in mine]}) + "\n")
+    _save(file, **a)
+    atomic_write_text(file.with_suffix(".val.jsonl"), "".join(held))
+
+
 # --- fishtest ----------------------------------------------------------------
 
 MOVE = re.compile(r"(?:\d+\.+\s*)?([A-Za-z][\w=+#-]*)\s*(?:\{([^}]*)\})?")
