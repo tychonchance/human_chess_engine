@@ -21,6 +21,8 @@ grain = 1
 
 [designs]
 p2-full = {}
+# The same tables tuned on game results alone, Texel-style.
+p2-texel = {learn = "results"}
 p2-split = {squares = "rank and file"}
 p2-stage = {blend = "stage"}
 p2-stage-split = {blend = "stage", squares = "rank and file"}

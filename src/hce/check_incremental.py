@@ -18,15 +18,35 @@ from concurrent.futures import ProcessPoolExecutor
 
 import chess
 
+from . import features
 from .evaluators import Material, SmallNet, Tapered
+from .linear import HEADS, Linear
 
 
 def evaluators():
     rng = random.Random(7)
     def tables():
         return [[rng.randint(-150, 1000) for _ in range(32)] for _ in range(6)]
-    return [Material(), Tapered(tables(), tables(), "tapered-random"),
+
+    def linear(blend, squares):
+        def heads():
+            sq = {"table": tables()} if squares == "full" else {
+                "piece": [rng.randint(0, 900) for _ in range(6)], "rank": [[rng.randint(-50, 50) for _ in range(8)] for _ in range(6)],
+                "file": [[rng.randint(-50, 50) for _ in range(4)] for _ in range(6)]}
+            return {"squares": sq, "features": {g: [rng.randint(-60, 60) for _ in names] for g, names in features.GROUPS.items()}}
+        return Linear({"name": f"linear-{blend}-{squares}", "blend": blend, "squares": squares,
+                       "groups": list(features.GROUPS), "heads": [heads() for _ in HEADS[blend]]})
+    return [linear("taper", "full"), linear("stage", "rank and file"), Material(), Tapered(tables(), tables(), "tapered-random"),
             SmallNet.random(hidden=(4, 4), seed=3)]
+
+
+def recomputed(e, board, state):
+    """The state worked out afresh. A linear design keeps the phase of the root."""
+    return e.start(board, state.phase) if isinstance(e, Linear) else e.start(board)
+
+
+def equal(a, b) -> bool:
+    return (a.totals, a.phase) == (b.totals, b.phase) if hasattr(a, "totals") else a == b
 
 
 def shard(args) -> Counter:
@@ -51,13 +71,13 @@ def shard(args) -> Counter:
             before = [e.score(s) for e, s in zip(evs, states)]
             board.push(m)
             for e, s, d, b in zip(evs, new, deltas, before):
-                full = e.start(board)
-                if full != s or e.score(full) != b + d:
+                full = recomputed(e, board, s)
+                if not equal(full, s) or e.score(full) != b + d:
                     seen[f"MISMATCH {e.name}"] += 1
             states = new
             seen["moves"] += 1
         for e, s in zip(evs, states):
-            if sum(e.breakdown(board).values()) != e.score(s):
+            if sum(e.breakdown(board).values()) != e.score(e.start(board)):
                 seen[f"MISMATCH breakdown {e.name}"] += 1
         seen["sequences"] += 1
     return seen

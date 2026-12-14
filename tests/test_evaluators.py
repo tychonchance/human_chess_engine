@@ -10,7 +10,7 @@ def test_incremental_equals_full():
 
 def test_scores_are_colour_symmetric():
     board = chess.Board("r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 b kq - 0 5")
-    for ev in evaluators()[:2]:
+    for ev in evaluators()[:4]:
         assert ev.evaluate(board) == -ev.evaluate(board.mirror())
 
 
@@ -19,7 +19,7 @@ def test_manual_alone_reproduces_the_score():
     from hce.interpret import Manual
     from hce.manual import write
     rng = random.Random(5)
-    for ev in evaluators()[:2]:
+    for ev in evaluators()[:4]:
         manual, board = Manual(write(ev)), chess.Board()
         for _ in range(1500):
             if board.is_game_over():
