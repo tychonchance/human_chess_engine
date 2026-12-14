@@ -531,6 +531,7 @@ def save(ev, out: Path, folder: Path, report: dict) -> None:
     files = train_cfg() | ({"designs": designs()} if ev.export()["kind"] == "linear" else {})
     prov = {"commit": git_commit(), "config_hash": stable_hash(files), "seed": train_cfg()["seed"],
             "data_hash": json.loads(manifest.read_text())["data_hash"] if manifest.exists() else None}
+    out.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(out, json.dumps(ev.export() | {"report": report, "provenance": prov}) + "\n")
     print(f"wrote {out}", flush=True)
 
