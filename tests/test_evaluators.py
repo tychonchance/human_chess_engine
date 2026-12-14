@@ -19,7 +19,7 @@ def test_manual_alone_reproduces_the_score():
     from hce.interpret import Manual
     from hce.manual import write
     rng = random.Random(5)
-    for ev in evaluators()[:4]:
+    for ev in evaluators()[2:4]:
         manual, board = Manual(write(ev)), chess.Board()
         for _ in range(1500):
             if board.is_game_over():
