@@ -213,12 +213,12 @@ Score = (middlegame × phase + endgame × (24 − phase)) / 24, where phase coun
 
 - [ ] Trains in under 1 hour on the M2 from the Phase 1 data.
 - [ ] Held-out fit beats material-only and a hand-tuned PeSTO-style reference, with rank correlation reported.
-- [ ] On held-out critical positions, it picks the best of the player's candidates more often than the intuition model's own first choice.
-- [ ] Inside the hybrid player, it beats both references at equal human time by SPRT (α = β = 0.05).
-- [ ] Ablation table gives, per feature group: change in loss, change in Elo gain at 30 minutes per critical move, and human-seconds per evaluation.
+- [ ] On held-out positions where the player feels unsure, and after looking at replies, it picks the best of the player's candidates more often than the intuition model's own first choice (ADR 0004).
+- [ ] Inside the hybrid player, it beats both references at equal human time, 5 hours a game, by SPRT (α = β = 0.05; ADR 0004).
+- [ ] Ablation table gives, per feature group: change in loss, change in Elo gain at 5 hours a game, and human-seconds per evaluation.
 - [ ] The integer version is not significantly weaker than the floating-point one (SPRT bound of 10 Elo).
 - [ ] The exported manual reproduces the engine's score exactly on 10,000 test positions through the independent interpreter.
-- [ ] Points on the frontier exist at 5, 10, 30 and 60 minutes per critical move.
+- [ ] Points on the frontier exist at 5, 10, 30 and 60 minutes per critical move, for information.
 
 ## Phase 3 — Deutsch track (Objective 2)
 
