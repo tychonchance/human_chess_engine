@@ -1,7 +1,7 @@
 [
  {
   "type": "rate",
-  "run": "p2-explore",
+  "run": "p2-explore-2",
   "player": {
    "kind": "hybrid",
    "elo": 1500,
@@ -17,7 +17,7 @@
  },
  {
   "type": "rate",
-  "run": "p2-explore",
+  "run": "p2-explore-2",
   "player": {
    "kind": "hybrid",
    "elo": 1500,
@@ -35,7 +35,7 @@
  },
  {
   "type": "rate",
-  "run": "p2-explore",
+  "run": "p2-explore-2",
   "player": {
    "kind": "hybrid",
    "elo": 1500,
@@ -54,7 +54,7 @@
  },
  {
   "type": "rate",
-  "run": "p2-explore",
+  "run": "p2-explore-2",
   "player": {
    "kind": "hybrid",
    "elo": 1500,
@@ -72,7 +72,7 @@
  },
  {
   "type": "rate",
-  "run": "p2-explore",
+  "run": "p2-explore-2",
   "player": {
    "kind": "hybrid",
    "elo": 1500,
@@ -90,7 +90,7 @@
  },
  {
   "type": "rate",
-  "run": "p2-explore",
+  "run": "p2-explore-2",
   "player": {
    "kind": "hybrid",
    "elo": 1500,

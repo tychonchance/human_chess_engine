@@ -112,6 +112,9 @@ def play_chunk(m: MatchSpec, i: int, attempts: int = 3) -> dict:
         games = text.count("[Result ")
         if games != 2 * m.pairs_per_chunk:
             raise RuntimeError(f"{part}: expected {2 * m.pairs_per_chunk} games, got {games}; see {log}")
+        if crashed := text.count('[Termination "abandoned"]'):
+            # fastchess scores a crash as a loss, which would pass for a weak player.
+            raise RuntimeError(f"{part}: an engine crashed in {crashed} of {games} games; see {log}")
         forfeits = text.count('[Termination "time forfeit"]')
         if not forfeits:
             break

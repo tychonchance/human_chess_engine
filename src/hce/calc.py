@@ -35,7 +35,7 @@ VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.Q
 Propose = Callable[[list[chess.Move]], list[tuple[chess.Move, float]]]
 
 
-@dataclass
+@dataclass(kw_only=True)
 class Settings:
     backup: str = "best"            # or "expected"
     forcing_replies: bool = False   # add checks and captures to the replies
@@ -97,7 +97,7 @@ class MaxCalculation:
         self.root, self.us = board.copy(), board.turn
         self.pattern = pattern
         self._pruning = self.s.prune and self.s.backup == "best"
-        head = {m: 0.0 if m == intuitive else self.s.margin for m in pool}  # head start given to the others' rivals
+        head = {m: 0.0 if m == intuitive else self.s.margin for m in pool}  # what each must overcome
         if self.s.order:
             intuitive = pool[0]
             head = dict(zip(pool, (0.0, *self.s.order, *[self.s.order[-1]] * len(pool))))

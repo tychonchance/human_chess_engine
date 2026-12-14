@@ -189,9 +189,9 @@ class Hybrid:
         info = {"difficulty": round(hard, 4), "allowance": round(allowance, 1), "pattern": size}
         if size is None:
             return intuitive, info
-        settings = Settings(self.opts["backup"], self.opts["forcing_replies"] == "true",
-                            self.opts["recaptures"] == "true", float(self.opts["margin"]),
-                            float(self.opts["error_rate"]), self.seed,
+        settings = Settings(backup=self.opts["backup"], forcing_replies=self.opts["forcing_replies"] == "true",
+                            recaptures=self.opts["recaptures"] == "true", margin=float(self.opts["margin"]),
+                            error_rate=float(self.opts["error_rate"]), seed=self.seed,
                             order=() if self.opts["order"] == "none" else tuple(map(float, self.opts["order"].split("/"))))
         pattern = self.patterns[size]
         if self.opts["forcing"] == "true":  # extra candidates widen the first step
