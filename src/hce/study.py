@@ -132,7 +132,7 @@ def judge(args) -> dict:
             for m in line:
                 b.push(m)
             return [(chess.Move.from_uci(m), p) for m, p in CACHE[b.fen()]]
-        cands = propose([])[:pattern[0]]
+        cands = propose([])[:3]
         truth = []
         for m, _ in cands:
             b = board.copy()
@@ -142,7 +142,8 @@ def judge(args) -> dict:
             continue
         moves = [m for m, _ in cands]
         # Scores come from the whole tree, costs from working as a human would.
-        res = MaxCalculation(ev, propose, Settings(**settings | {"prune": False}), Ledger()).run(board, moves, moves[0], pattern)
+        res = MaxCalculation(ev, propose, Settings(**settings | {"prune": False}), Ledger()).run(
+            board, moves, moves[0], (3, *pattern[1:]))
         ledger = Ledger()
         ledger.charge({"propose_candidates": 1})
         MaxCalculation(ev, propose, Settings(**settings), ledger).run(board, moves, moves[0], pattern)
@@ -150,13 +151,16 @@ def judge(args) -> dict:
     return out
 
 
-def summary(rows: list, margin: float | None) -> dict:
-    """Averages over the moves intuition might have played; margin None is intuition alone."""
+def summary(rows: list, margin: float | None, width: int = 3) -> dict:
+    """Averages over the moves intuition might have played; margin None is intuition
+    alone. A pattern narrower than three compares the intuitive move with the
+    likeliest others."""
     scale, loss, best = train_cfg()["wdl_scale"], [], []
     for truth, p, got, *_ in rows:
         win = [1 / (1 + np.exp(-t / scale)) for t in truth]
-        top = max(range(len(got)), key=lambda i: got[i])
         for i, q in enumerate(p):
+            pool = list(range(width)) if i < width else [*range(width - 1), i]
+            top = max(pool, key=lambda k: got[k])
             j = i if margin is None or got[top] - got[i] <= margin else top
             w = q / sum(p)
             loss.append(w * (max(win) - win[j]))
@@ -170,7 +174,7 @@ def study(specs: list[str], pattern: tuple[int, ...], n: int, elo: int, settings
     with ProcessPoolExecutor(7, initializer=_load, initargs=(elo,)) as ex:
         for spec in specs:
             got = [r for part in ex.map(judge, [(spec, rows[i::28], pattern, settings or {}) for i in range(28)]) for r in part]
-            table = {m: summary(got, m) for m in MARGINS}
+            table = {m: summary(got, m, pattern[0]) for m in MARGINS}
             m = min(MARGINS, key=lambda x: table[x]["loss"])
             out[spec] = {"positions": len(got), "intuition": summary(got, None), "margin 0": table[0], "best margin": m,
                          **table[m], "planned minutes": round(pattern_seconds(pattern, make_evaluator(spec)) / 60 + 0.5, 1),

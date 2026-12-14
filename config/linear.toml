@@ -22,3 +22,13 @@ p2-stage-split10 = {blend = "stage", squares = "rank and file", grain = 10}
 p2-squares = {groups = []}
 p2-stage-squares = {blend = "stage", groups = []}
 p2-stage-squares10 = {blend = "stage", groups = [], grain = 10}
+
+# Ablations: the lead design without one feature group, and with squares only.
+p2-no-mobility = {blend = "stage", squares = "rank and file", grain = 10, groups = ["pawns", "king", "threats", "specifics", "tempo"]}
+p2-no-pawns = {blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "king", "threats", "specifics", "tempo"]}
+p2-no-king = {blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "pawns", "threats", "specifics", "tempo"]}
+p2-no-threats = {blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "pawns", "king", "specifics", "tempo"]}
+p2-no-specifics = {blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "pawns", "king", "threats", "tempo"]}
+p2-no-tempo = {blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "pawns", "king", "threats", "specifics"]}
+p2-only-squares = {blend = "stage", squares = "rank and file", grain = 10, groups = []}
+p2-only-threats = {blend = "stage", squares = "rank and file", grain = 10, groups = ["threats", "tempo"]}
