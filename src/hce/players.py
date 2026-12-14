@@ -88,6 +88,8 @@ def name(p: dict) -> str:
             bits += ["calc", str(rest.pop("evaluator", "material")).split("/")[-1].removesuffix(".json")]
         elif decider != "judge":
             bits.append(decider)
+        if rest.get("positional"):
+            bits.append("plus-" + str(rest.pop("positional")).split("/")[-1].removesuffix(".json"))
         bits += [f"{k}_{str(v).lower().replace('/', '.')}" for k, v in sorted(rest.items())]
         return "hyb-" + "-".join(bits)
     raise ValueError(p)

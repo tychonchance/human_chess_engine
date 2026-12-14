@@ -49,6 +49,8 @@ OPTIONS = {  # name: (type, default)
     "threshold": ("string", "0.05"), "forcing": ("check", "false"),
     "judge_nodes": ("spin", 1_000_000), "record_labels": ("check", "false"),
     "decider": ("string", "judge"), "evaluator": ("string", "material"),
+    "positional": ("string", "none"),  # weights that add one score per candidate: see hce.calc
+    "plan_share": ("string", "1"),  # of a pattern's planned cost, what dropping lines usually leaves
     "strategy": ("string", "even"), "budget_hours": ("string", str(calc_cfg()["time"]["budget_hours"])),
     "expected_critical": ("string", str(calc_cfg()["time"]["expected_critical"])),
     "pattern": ("string", "auto"),  # or a fixed size, for tests of one size
@@ -153,10 +155,11 @@ class Hybrid:
         """Fresh time budget and time strategy; both last one game."""
         o = self.opts
         self.ev = make_evaluator(o["evaluator"])
+        self.positional = None if o["positional"] == "none" else make_evaluator(o["positional"])
         scale = float(o["cost_scale"])
         self.patterns = {n: tuple(p) for n, p in calc_cfg()["patterns"].items()} if o["patterns"] == "config" \
             else {n: tuple(map(int, n.split("x"))) for n in o["patterns"].split("/")}
-        self.planned = {n: pattern_seconds(p, self.ev, scale, o["captures"]) + Ledger(scale=scale).price_of("propose_candidates")
+        self.planned = {n: float(o["plan_share"]) * pattern_seconds(p, self.ev, scale, o["captures"], self.positional) + Ledger(scale=scale).price_of("propose_candidates")
                         for n, p in self.patterns.items()}
         self.strategy = make_strategy(o["strategy"], float(o["budget_hours"]), float(o["expected_critical"]))
         self.calc = Ledger(limit=float(o["budget_hours"]) * 3600, scale=scale)
@@ -200,7 +203,7 @@ class Hybrid:
         pattern = self.patterns[size]
         if self.opts["forcing"] == "true":  # extra candidates widen the first step
             pattern = (len(pool), *pattern[1:])
-        calc = MaxCalculation(self.ev, self.propose, settings, ledger)
+        calc = MaxCalculation(self.ev, self.propose, settings, ledger, self.positional)
         try:
             ledger.charge({"propose_candidates": 1})
             res = calc.run(self.board, pool, intuitive, pattern)

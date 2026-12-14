@@ -159,18 +159,22 @@ class Deep:
         sign = torch.from_numpy(np.where(self.a["white"][idx], 1.0, -1.0).astype(np.float32))[:, None]
         v = model(*tensors((codes, self.a["features"][idx].reshape(len(codes), -1)))).view(len(idx), -1) * sign
         # A line that ends the game has nothing to add.
+        v = v.clamp(-model.design["limit"], model.design["limit"])
         return torch.from_numpy(self.a["material"][idx]) + torch.where(torch.from_numpy(self.a["end"][idx]) == 0, v, 0.0)
 
 
-def choice_losses(value: torch.Tensor, score: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+def choice_losses(value: torch.Tensor, score: torch.Tensor, order: torch.Tensor | None = None,
+                  scale: float | None = None) -> tuple[torch.Tensor, torch.Tensor]:
     """(score loss, expected loss of choosing by these values) for a batch of
     calculations. The second is what the player gives away, as expected score, when
     the choice is a softmax over the candidates' values: smooth, but close to the
-    real thing."""
+    real thing. `order` is what the 2nd and 3rd candidate must beat the first by."""
     cfg = train_cfg()
     win = torch.sigmoid(score / cfg["wdl_scale"])
     score_loss = F.binary_cross_entropy_with_logits(value / cfg["wdl_scale"], win)
-    choice = torch.softmax(value / cfg["choice_scale"], 1)
+    if order is not None:
+        value = value - torch.cat([torch.zeros(1), order])
+    choice = torch.softmax(value / (scale or cfg["choice_scale"]), 1)
     return score_loss, ((win.amax(1, keepdim=True) - win) * choice).sum(1).mean()
 
 
@@ -180,14 +184,15 @@ def evaluate_trees(model, trees: Trees, batch: int = 16384) -> dict:
     choices, by the design's choice and by always playing the first candidate."""
     v = torch.cat([trees.values(model, np.arange(s, min(s + batch, len(trees)))) for s in range(0, len(trees), batch)]).numpy()
     score, p = trees.a["score"].astype(float), trees.a["policy"]
+    order = model.order.round().int().tolist() if hasattr(model, "order") else [0, 0]
     win = 1 / (1 + np.exp(-score / train_cfg()["wdl_scale"]))
     lost, rows = 100 * (win.max(1, keepdims=True) - win), np.arange(len(win))
     out = {"intuition": (lost * p / p.sum(1, keepdims=True)).sum(1).mean(), "first": lost[:, 0].mean(),
            "chosen": lost[rows, v.argmax(1)].mean(),
-           "chosen with order": lost[rows, (v - np.array([0, 20, 60])).argmax(1)].mean(),
+           "chosen with order": lost[rows, (v - np.array([0, *order])).argmax(1)].mean(),
            "best share": (score.max(1) - score[rows, v.argmax(1)] <= 10).mean(),
            "first best share": (score.max(1) - score[:, 0] <= 10).mean()}
-    return {k: round(float(x), 4) for k, x in out.items()}
+    return {k: round(float(x), 4) for k, x in out.items()} | {"order": "/".join(map(str, order))}
 
 
 def tensors(x) -> tuple[torch.Tensor, torch.Tensor]:
@@ -253,7 +258,8 @@ class LinearModel(torch.nn.Module):
         base = TaperedModel()
         for k in ("index", "sign", "phase"):
             self.register_buffer(k, getattr(base, k))
-        piece = torch.tensor([100.0, 300, 300, 500, 900, 0])
+        piece = torch.tensor([100.0, 300, 300, 500, 900, 0]) * (design["learn"] != "deep")
+        self.order = torch.nn.Parameter(torch.tensor([20.0, 60.0]))  # see hce.calc.Settings
         if self.split:
             self.piece = torch.nn.Parameter(piece.repeat(h, 1))
             self.rank = torch.nn.Parameter(torch.zeros(h, 6, 8))
@@ -323,7 +329,8 @@ class LinearModel(torch.nn.Module):
                 sq = {"table": t}
             w = ints(self.extra[j])
             heads.append({"squares": sq, "features": {k: w[features.SLICE[k]] for k in self.design["groups"]}})
-        return Linear({"kind": "linear", "name": name, **self.design, "heads": heads})
+        return Linear({"kind": "linear", "name": name, **self.design, "heads": heads,
+                       "order": [int(5 * torch.round(x / 5)) for x in self.order.detach()]})
 
 
 MODELS = {"tapered": TaperedModel}
@@ -509,8 +516,9 @@ def train_linear(design: dict, name: str, folder: Path, fraction: float = 1.0, l
             score, rank, fish = losses(model, main.batch(idx), fi.batch(f))
             return cfg["score_weight"] * score + cfg["rank_weight"] * rank + cfg["fishtest_weight"] * fish
         if how == "deep":
-            return cfg["choice_weight"] * choice_losses(main.values(model, idx), torch.from_numpy(main.a["score"][idx]).float())[1]
-        score, choice = choice_losses(main.values(model, idx), torch.from_numpy(main.a["score"][idx]).float())
+            return cfg["choice_weight"] * choice_losses(main.values(model, idx), torch.from_numpy(main.a["score"][idx]).float(),
+                                                         model.order, cfg["deep_scale"])[1]
+        score, choice = choice_losses(main.values(model, idx), torch.from_numpy(main.a["score"][idx]).float(), model.order)
         x, sign, target = fi.batch(f)
         v = model(*tensors(x)) * torch.from_numpy(sign) / cfg["wdl_scale"]
         fish = F.binary_cross_entropy_with_logits(v, torch.sigmoid(torch.from_numpy(target) / cfg["wdl_scale"]))

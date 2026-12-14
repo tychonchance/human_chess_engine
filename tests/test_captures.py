@@ -109,3 +109,32 @@ def test_pack_deep_counts_material_at_the_end_of_longer_lines(tmp_path):
     mate, pawn_for_queen, queen = np.load(tmp_path / "deep_0000.npz")["material"][0]
     assert mate == 3000 and queen == -900
     assert pawn_for_queen == -900 + 100 - 300 + 100   # ...Nxe5 Bxf7+, and Black takes the bishop
+
+
+def test_positional_score_is_added_once_per_candidate_and_matches_the_trainer(tmp_path):
+    from hce.calc import INF
+    from hce.evaluators import make_evaluator as load
+    board = chess.Board("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")
+    extra = load("weights/p2-trial-full.json")
+    extra.limit = 200
+    answers = {"e1g1": "f6e4", "d2d3": "f8c5", "b1c3": "f6e4"}
+    moves = [chess.Move.from_uci(m) for m in answers]
+
+    def propose(line):
+        return [(chess.Move.from_uci(answers[line[0].uci()]), 1.0)]
+
+    def run(positional, **kw):
+        return MaxCalculation(load("material"), propose, Settings(captures="settle", **kw), Ledger(), positional).run(
+            board, moves, moves[0], (3, 1)).scores
+    plain, added = run(None, prune=False), run(extra, prune=False)
+    for m in moves:
+        end = board.copy()
+        end.push(m)
+        end.push(propose([m])[0][0])
+        for x, _ in settle(end):
+            if x:
+                end.push(x)
+        state = extra.start(end, extra.start(board).phase)
+        assert added[m] - plain[m] == max(-200, min(200, extra.score(state) / extra.unit))
+    extra.limit = INF
+    assert run(extra, prune=False).keys() == added.keys()

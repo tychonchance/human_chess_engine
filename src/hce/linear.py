@@ -54,6 +54,7 @@ class Linear(Evaluator):
         self.groups = [g for g in features.GROUPS if g in spec["groups"]]
         self.heads = spec["heads"]
         self.split = spec["squares"] == "rank and file"
+        self.limit = spec.get("limit", float("inf"))  # centipawns, for a score added to other lines
         self.unit = MAX_PHASE if self.blend == "taper" else 1
         self.used = 2 if self.blend == "taper" else 1  # totals carried along a line
         self.numbers_held = self.used

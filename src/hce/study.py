@@ -35,15 +35,21 @@ from .train import train_cfg
 ORDERS = [(a, b) for a in (0, 10, 20, 30, 45, 60, 80, 110, 150) for b in (0, 10, 20, 30, 45, 60, 80, 110, 150, 200) if b >= a]
 
 
-def positions(n: int, elo: int) -> list[dict]:
+def positions(n: int, elo: int, deep: bool = False) -> list[dict]:
     """Held-out positions where the player would calculate: {fen, top, scores,
-    replies}, the last the five likeliest after each candidate (hce.data.pack_tree)."""
+    replies}, the last the five likeliest after each candidate (hce.data.pack_tree).
+    Deep ones also have the player's three likeliest answers (1500 only)."""
     out = []
-    for f in sorted((ROOT / "data/phase2").glob("calc_*.val.jsonl")):
+    for f in sorted((ROOT / "data/phase2").glob(f"{'deep' if deep else 'calc'}_*.val.jsonl")):
         out += [r for r in read_jsonl(f) if r["rating"] == elo]
         if len(out) >= n:
             break
     return out[:n]
+
+
+def stored(pattern, elo: int) -> bool:
+    """Whether the deep files hold every move the pattern asks for."""
+    return len(pattern) == 3 and max(pattern[1:]) <= 3 and elo == 1500
 
 
 class Cache:
@@ -113,22 +119,26 @@ def judge(args) -> dict:
     """Max Calculation on a share of the positions: candidate scores and costs."""
     spec, rows, pattern, settings = args
     ev, out = make_evaluator(spec), []
+    positional = make_evaluator(settings["positional"]) if "positional" in settings else None
+    settings = {k: v for k, v in settings.items() if k != "positional"}
     for r in rows:
         board, names = chess.Board(r["fen"]), [m for m, _ in r["top"]]
 
         def propose(line):
             if len(line) == 1:
                 top = r["replies"][names.index(line[0].uci())]
+            elif len(line) == 2 and "answers" in r:
+                top = r["answers"][f"{line[0].uci()} {line[1].uci()}"]
             else:
                 top = CACHE[fen_after(r["fen"], *(m.uci() for m in line))]
             return [(chess.Move.from_uci(m), p) for m, p in top]
         moves = [chess.Move.from_uci(m) for m in names]
         # Scores come from the whole tree, costs from working as a human would.
-        res = MaxCalculation(ev, propose, Settings(**settings | {"prune": False}), Ledger()).run(
+        res = MaxCalculation(ev, propose, Settings(**settings | {"prune": False}), Ledger(), positional).run(
             board, moves, moves[0], (3, *pattern[1:]))
         ledger = Ledger()
         ledger.charge({"propose_candidates": 1})
-        MaxCalculation(ev, propose, Settings(**settings), ledger).run(board, moves, moves[0], pattern)
+        MaxCalculation(ev, propose, Settings(**settings), ledger, positional).run(board, moves, moves[0], pattern)
         out.append((r["scores"], [p for _, p in r["top"]], [res.scores[m] for m in moves], ledger.seconds, ledger.max_held))
     return out
 
@@ -163,11 +173,12 @@ def summary(rows: list, width: int) -> dict:
 
 
 def study(specs: list[str], pattern: tuple[int, ...], n: int, elo: int, settings: dict | None = None) -> dict:
-    rows, settings, out = positions(n, elo), settings or {}, {}
-    with ProcessPoolExecutor(7, initializer=_load, initargs=(elo if len(pattern) > 2 else None,)) as ex:
+    rows, settings, out = positions(n, elo, stored(pattern, elo)), settings or {}, {}
+    positional = make_evaluator(settings["positional"]) if "positional" in settings else None
+    with ProcessPoolExecutor(7, initializer=_load, initargs=(elo if len(pattern) > 2 and not stored(pattern, elo) else None,)) as ex:
         for spec in specs:
             got = [r for part in ex.map(judge, [(spec, rows[i::28], pattern, settings) for i in range(28)]) for r in part]
-            plan = pattern_seconds(pattern, make_evaluator(spec), 1.0, settings.get("captures", "recaptures"))
+            plan = pattern_seconds(pattern, make_evaluator(spec), 1.0, settings.get("captures", "recaptures"), positional)
             out[spec] = {"positions": len(got), **summary(got, pattern[0]), "planned minutes": round(plan / 60 + 0.5, 1),
                          "minutes": round(sum(r[3] for r in got) / 60 / len(got), 1),
                          "held median": float(np.median([r[4] for r in got])), "held max": max(r[4] for r in got)}
@@ -183,7 +194,7 @@ def main() -> None:
     ap.add_argument("--settings", type=json.loads, default={})
     a = ap.parse_args()
     pattern = tuple(calc_cfg()["patterns"].get(a.pattern) or map(int, a.pattern.split("x")))
-    if len(pattern) > 2:
+    if len(pattern) > 2 and not stored(pattern, a.elo):
         Cache(a.elo).fill_tree(positions(a.positions, a.elo), pattern)
     for spec, row in study(a.weights, pattern, a.positions, a.elo, a.settings).items():
         print(spec, json.dumps(row), flush=True)
