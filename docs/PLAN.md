@@ -77,6 +77,9 @@ The tree and the evaluator log every primitive they perform; the cost model pric
 | Write or read a number on paper (held mentally in the FIDE version) | bookkeeping | 2 s | guess |
 | Make or unmake a move on an analysis board (visualised in the FIDE version) | step along a line | 5 s | guess |
 | Test one board pattern | "is this pawn passed?" | 2 s | guess |
+| Count the squares one piece can move to | mobility | 3 s | guess (Phase 2) |
+| Look over the board for one kind of feature | which pieces are in danger | 5 s | guess (Phase 2) |
+| Count out the captures on one square | who wins the exchange | 5 s | guess (Phase 2) |
 | Arithmetic error rate | wrong sum | 0.5% per operation | guess |
 
 Four ledgers are kept apart:
@@ -211,13 +214,13 @@ Score = (middlegame × phase + endgame × (24 − phase)) / 24, where phase coun
 
 **Acceptance criteria**
 
-- [ ] Trains in under 1 hour on the M2 from the Phase 1 data.
-- [ ] Held-out fit beats material-only and a hand-tuned PeSTO-style reference, with rank correlation reported.
-- [ ] On held-out positions where the player feels unsure, and after looking at replies, it picks the best of the player's candidates more often than the intuition model's own first choice (ADR 0004).
+- [x] Trains in under 1 hour on the M2 from the Phase 1 data.
+- [x] Held-out fit beats material-only and a hand-tuned PeSTO-style reference, with rank correlation reported.
+- [x] On held-out positions where the player feels unsure, and after looking at replies, it picks the best of the player's candidates more often than the intuition model's own first choice (ADR 0004).
 - [ ] Inside the hybrid player, it beats both references at equal human time, 5 hours a game, by SPRT (α = β = 0.05; ADR 0004).
 - [ ] Ablation table gives, per feature group: change in loss, change in Elo gain at 5 hours a game, and human-seconds per evaluation.
-- [ ] The integer version is not significantly weaker than the floating-point one (SPRT bound of 10 Elo).
-- [ ] The exported manual reproduces the engine's score exactly on 10,000 test positions through the independent interpreter.
+- [x] The integer version is not significantly weaker than the floating-point one (SPRT bound of 10 Elo).
+- [x] The exported manual reproduces the engine's score exactly on 10,000 test positions through the independent interpreter.
 - [ ] Points on the frontier exist at 5, 10, 30 and 60 minutes per critical move, for information.
 
 ## Phase 3 — Deutsch track (Objective 2)
