@@ -1,5 +1,5 @@
 # Networks of Max Deutsch's kind, trained by `python -m hce.net weights/NAME.json`.
-# Each design changes the base. score, rank, choice, static and fishtest are loss weights:
+# Each design changes the base. score, rank, choice, static, moves and fishtest are loss weights:
 # see src/hce/net.py.
 
 [base]
@@ -10,6 +10,7 @@ score = 1.0
 rank = 1.0
 choice = 0.0
 static = 0.0
+moves = 0.0
 batch = 18432           # positions of each kind per step
 steps = 24000
 learning_rate = 0.005
@@ -27,8 +28,10 @@ p3-max-static = {static = 20.0, fishtest = 0.25}
 p3-max-long = {choice = 20.0, fishtest = 0.25, rank = 0.0, steps = 72000}
 # Not for a human: 16 times the first layer, to see whether size is the limit.
 p3-large = {hidden = [256, 32], choice = 20.0, fishtest = 0.25, rank = 0.0}
-# Size search for scoring only the position right after one move (Max's own method).
-p3-one-32 = {hidden = [32, 16], static = 20.0, fishtest = 0.25}
-p3-one-64 = {hidden = [64, 32], static = 20.0, fishtest = 0.25}
-p3-one-256 = {hidden = [256, 32], static = 20.0, fishtest = 0.25}
-p3-one-1024 = {hidden = [1024, 32], static = 20.0, fishtest = 0.25}
+# Size search for scoring only the position right after one move (Max's own method),
+# trained on ten scored moves from each position.
+p3-one-16 = {moves = 1.0, static = 5.0, fishtest = 0.5}
+p3-one-32 = {hidden = [32, 16], moves = 1.0, static = 5.0, fishtest = 0.5}
+p3-one-64 = {hidden = [64, 32], moves = 1.0, static = 5.0, fishtest = 0.5}
+p3-one-256 = {hidden = [256, 32], moves = 1.0, static = 5.0, fishtest = 0.5}
+p3-one-1024 = {hidden = [1024, 32], moves = 1.0, static = 5.0, fishtest = 0.5}

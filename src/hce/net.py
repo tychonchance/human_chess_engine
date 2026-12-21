@@ -11,6 +11,8 @@ Targets, each switched on by the design's weights:
             calculation leads to (hce.data.pack_tree)
     static  the same for Max's own method: scoring the position right after each
             candidate, with no look at the replies
+    moves   both score and rank over up to ten random moves from each position
+            (hce.moves_data), which larger networks need to avoid overfitting
 
 Half of every batch is seen with colours swapped, which doubles the data without
 changing the network. The stored positions carry no castling rights, so training
@@ -104,6 +106,10 @@ class Positions:
             return [torch.from_numpy(np.concatenate(p)).to(dev) for p in zip(*parts)]
         self.fish = load(d1, "fishtest_*.npz", ("root", "score"))
         self.candidates = load(d1, "lichess_*.npz", ("after", "score", "policy"))
+        self.moves = None
+        if split == "train" and (files := sorted((ROOT / "data/phase3").glob("moves_*.npz"))):
+            parts = [np.load(f) for f in files[:max(1, round(len(files) * fraction))]]
+            self.moves = [torch.from_numpy(np.concatenate([z[k] for z in parts])).to(dev) for k in ("after", "score")]
         self.trees = load(d2, "calc_*.npz", ("leaf", "end", "score", "policy", "white", "rating"))
 
 
@@ -134,12 +140,10 @@ def rank_losses(model, after, score, scale):
     v, valid = candidate_values(model, after, swap=True), score != MISSING
     target = torch.sigmoid(score.float() / scale)
     bce = F.binary_cross_entropy_with_logits(v, target, reduction="none")
-    rank = weight = 0.0
-    for a in range(v.shape[1]):
-        for b in range(a + 1, v.shape[1]):
-            gap = (target[:, a] - target[:, b]) * (valid[:, a] & valid[:, b])
-            rank = rank + (gap.abs() * F.softplus(-(v[:, a] - v[:, b]) * gap.sign() * scale / 100)).sum()
-            weight = weight + gap.abs().sum()
+    a, b = torch.triu_indices(v.shape[1], v.shape[1], 1, device=v.device)
+    gap = (target[:, a] - target[:, b]) * (valid[:, a] & valid[:, b])
+    rank = (gap.abs() * F.softplus(-(v[:, a] - v[:, b]) * gap.sign() * scale / 100)).sum()
+    weight = gap.abs().sum()
     return (bce * valid).sum() / valid.sum(), rank / weight
 
 
@@ -230,6 +234,9 @@ def train(name: str, design: dict, d: Positions, val: Positions, dev: str, log=p
                 whole = (score != MISSING).all(1)
                 v = candidate_values(model, after[whole], swap=True) * scale
                 loss = loss + design["static"] * choice_losses(v, score[whole].float())[1]
+        if design["moves"]:
+            s, r = rank_losses(model, *pick(d.moves, n // 10), scale)
+            loss = loss + design["moves"] * (s + r)
         if design["choice"]:
             leaf, end, score, _, white, _ = pick(d.trees, n // 9)
             s, c = choice_losses(tree_values(model, leaf, end, white, swap=True), score.float())
