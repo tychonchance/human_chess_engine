@@ -1,0 +1,285 @@
+[
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1320
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1500
+  },
+  "pairs": 500,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1500
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1700
+  },
+  "pairs": 500,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1700
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1900
+  },
+  "pairs": 500,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1900
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2100
+  },
+  "pairs": 500,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2100
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2300
+  },
+  "pairs": 500,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2300
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2500
+  },
+  "pairs": 500,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2500
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2700
+  },
+  "pairs": 500,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2700
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2900
+  },
+  "pairs": 250,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2900
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 3100
+  },
+  "pairs": 250,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1800,
+   "tc": "10+0.1"
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2000,
+   "tc": "10+0.1"
+  },
+  "pairs": 300,
+  "pairs_per_chunk": 15
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 2600,
+   "tc": "10+0.1"
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2800,
+   "tc": "10+0.1"
+  },
+  "pairs": 300,
+  "pairs_per_chunk": 15
+ },
+ {
+  "type": "match",
+  "run": "p1-anchors",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1800
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 1800,
+   "tc": "10+0.1"
+  },
+  "pairs": 300,
+  "pairs_per_chunk": 15
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 1
+  },
+  "guess": 1850,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 10
+  },
+  "guess": 1950,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 30
+  },
+  "guess": 1800,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 100
+  },
+  "guess": 2000,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 300
+  },
+  "guess": 2250,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 1000
+  },
+  "guess": 2700,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 3000
+  },
+  "guess": 2900,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "rate",
+  "run": "p1-ladder",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 10000
+  },
+  "guess": 3150,
+  "target": 20,
+  "chunks": 4,
+  "pairs_per_chunk": 25
+ },
+ {
+  "type": "match",
+  "run": "p1-gap",
+  "a": {
+   "kind": "sf_elo",
+   "elo": 1800
+  },
+  "b": {
+   "kind": "sf_elo",
+   "elo": 2000
+  },
+  "pairs": 1000,
+  "pairs_per_chunk": 50
+ }
+]

@@ -1,0 +1,25 @@
+# Measured ratings of the Stockfish anchors, by UCI_Elo label (ADR 0003).
+# Written by `python -m hce.anchors freeze` from runs phase0, p1-anchors, p1-gap, p1-ladder, p1-ceiling-2.
+# sf2900 is held at its label. Margins are 95%, relative to it.
+
+[rating]
+1320 = 1393.1  # ± 43, 3574 games
+1400 = 1436.3  # ± 42, 5034 games
+1500 = 1623.5  # ± 40, 6100 games
+1600 = 1755.7  # ± 39, 4172 games
+1700 = 1785.8  # ± 37, 6124 games
+1800 = 1895.5  # ± 36, 6450 games
+1900 = 1908.3  # ± 35, 7334 games
+2000 = 2009.0  # ± 35, 6344 games
+2100 = 2028.8  # ± 33, 6600 games
+2200 = 2139.2  # ± 32, 4884 games
+2300 = 2160.5  # ± 29, 6292 games
+2400 = 2274.6  # ± 28, 4410 games
+2500 = 2308.7  # ± 26, 5148 games
+2600 = 2461.9  # ± 24, 2516 games
+2700 = 2593.3  # ± 19, 4496 games
+2800 = 2785.5  # ± 15, 2578 games
+2900 = 2900.0  # ± 0, 3502 games
+3000 = 3030.4  # ± 17, 1216 games
+3100 = 3165.9  # ± 19, 2052 games
+3190 = 3214.3  # ± 36, 422 games

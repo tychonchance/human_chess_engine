@@ -9,11 +9,11 @@ All games live under results/raw/phase0/. Run overnight under caffeinate.
 
 from __future__ import annotations
 
-import json
 import sys
 
 from . import players
 from .config import RAW
+from .io import read_jsonl
 from .rate import current, rate
 
 RUN = "phase0"
@@ -48,9 +48,12 @@ def jobs() -> list[tuple[dict, float, float]]:
 def move_stats(name: str) -> dict:
     """Share of moves judged critical, and of moves the judge changed, from move logs."""
     n = crit = changed = 0
-    for f in (RAW / RUN).glob(f"{name}__vs__*/moves_*.jsonl"):
-        for line in f.open():
-            r = json.loads(line)
+    # chunk_*.moves/ holds committed chunks only; top-level moves_*.jsonl are from
+    # runs before that layout and may include games of chunks later replayed.
+    files = list((RAW / RUN).glob(f"{name}__vs__*/chunk_*.moves/moves_*.jsonl")) \
+        + list((RAW / RUN).glob(f"{name}__vs__*/moves_*.jsonl"))
+    for f in files:
+        for r in read_jsonl(f):
             n += 1
             crit += r["critical"]
             changed += r["changed"]
@@ -60,7 +63,7 @@ def move_stats(name: str) -> dict:
 def report() -> None:
     rows = []
     for p, _, target in jobs():
-        est = current(RUN, p)
+        est = current(RUN, p, labels=True)  # as published; hce.phase1 gives both scales
         if not est:
             continue
         row = {**est, "target": target}

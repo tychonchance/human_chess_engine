@@ -1,4 +1,7 @@
-chess
+# Below 2: Maia-3 asks for python-chess, whose current release only points to
+# chess 1.x. With chess 2 the resolver falls back to an old python-chess that
+# installs a second copy of the same module, and whichever lands last wins.
+chess>=1.11,<2
 numpy
 scipy
 pandas
@@ -9,3 +12,4 @@ pytest
 # subprocess; this repository never imports or copies its source.
 maia3 @ git+https://github.com/CSSLab/maia3@1e13597c42d4858b7cfd7cfdae01e297263364b2
 zstandard
+modal

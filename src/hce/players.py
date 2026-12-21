@@ -42,8 +42,17 @@ def maia(elo: int, model: str | None = None) -> dict:
             "temperature": m["temperature"], "device": m["device"]}
 
 
-def stockfish_elo(elo: int) -> dict:
-    return {"kind": "sf_elo", "elo": elo}
+def stockfish_elo(elo: int, tc: str | None = None) -> dict:
+    """An anchor. With `tc` it plays on that clock instead of to a fixed depth,
+    which is only for checking the anchors themselves."""
+    return {"kind": "sf_elo", "elo": elo} | ({"tc": tc} if tc else {})
+
+
+def stockfish_nodes(nodes: int) -> dict:
+    """Full-strength Stockfish limited to a node count: deterministic (one thread,
+    fresh process per game), unlike UCI_Elo anchors, whose weakened pick is
+    randomised from the clock by design. The basis of the fixed-node ladder."""
+    return {"kind": "sf_nodes", "nodes": nodes}
 
 
 def hybrid(**params) -> dict:
@@ -62,13 +71,21 @@ def name(p: dict) -> str:
     if p["kind"] == "maia":
         return f"maia{p['elo']}"
     if p["kind"] == "sf_elo":
-        return f"sf{p['elo']}"
+        return f"sf{p['elo']}" + (f"-tc{p['tc']}" if p.get("tc") else "")
+    if p["kind"] == "sf_nodes":
+        return f"sfn{p['nodes']}"
     if p["kind"] == "hybrid":
         bits = [f"maia{p['elo']}", f"k{p['k']}", p.get("trigger", "every")]
         if p.get("threshold") is not None and p.get("trigger") not in ("every", "rule"):
             bits.append(f"t{p['threshold']}")
         if p.get("forcing"):
             bits.append("forcing")
+        # Anything else that is set gets into the name, so no two designs share one.
+        rest = {k: v for k, v in p.items() if k not in ("kind", "elo", "k", "trigger", "threshold", "forcing")
+                and v is not None}
+        if rest.pop("decider", "judge") == "calc":
+            bits += ["calc", str(rest.pop("evaluator", "material")).split("/")[-1].removesuffix(".json")]
+        bits += [f"{k}_{str(v).lower()}" for k, v in sorted(rest.items())]
         return "hyb-" + "-".join(bits)
     raise ValueError(p)
 
@@ -91,8 +108,11 @@ def fastchess_args(p: dict, seed: int) -> list[str]:
     if p["kind"] == "sf_elo":
         return ["-engine", f"cmd={path('stockfish')}", f"name={n}",
                 "option.UCI_LimitStrength=true", f"option.UCI_Elo={p['elo']}",
-                "option.Threads=1", "option.Hash=16", f"tc={ANCHOR_CLOCK}",
-                f"depth={anchor_depth(p['elo'])}"]
+                "option.Threads=1", "option.Hash=16",
+                *([f"tc={p['tc']}"] if p.get("tc") else [f"tc={ANCHOR_CLOCK}", f"depth={anchor_depth(p['elo'])}"])]
+    if p["kind"] == "sf_nodes":
+        return ["-engine", f"cmd={path('stockfish')}", f"name={n}", "option.Threads=1",
+                "option.Hash=16", f"tc={ANCHOR_CLOCK}", f"nodes={p['nodes']}"]
     if p["kind"] == "hybrid":
         def uci(v):
             return str(v).lower() if isinstance(v, bool) else str(v)

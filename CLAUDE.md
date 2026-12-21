@@ -15,7 +15,7 @@ Change these only with an ADR in `docs/adr/` and Tycho's agreement.
 - **The algorithm never generates moves from scratch.** It judges the player's candidates. Forcing moves (checks, captures, threats) may be added only if a human can list them in 30 s or less.
 - **Critical-move trigger.** Three versions are compared: an oracle (ceiling studies only), the human's own sense (simulated by the intuition model's uncertainty, at no cost), and a rule from the manual, charged on every move and capped at 30 s.
 - **The metric is Elo gained over the intuition model playing alone, against human-hours of calculation per game.** Strength claims come from matches, never from training loss.
-- **Ratings** are anchored to Stockfish's `UCI_LimitStrength`/`UCI_Elo` (calibrated to CCRL 40/4), with a fast fixed-node ladder calibrated against it once. Report 95% intervals; use SPRT for yes/no decisions.
+- **Ratings** use Stockfish's `UCI_LimitStrength`/`UCI_Elo` players as anchors. The gaps between anchors are measured in our own matches, and only the 2900 level is held at its label (ADRs 0001 and 0003). There is a fast fixed-node ladder calibrated against them once. Report 95% intervals; use SPRT for yes/no decisions.
 - **Competitive play means FIDE-rated play**, which allows no notes or analysis board. The final algorithm must run entirely in the head; pen and paper are only an intermediate trial.
 - **Objective 2 stops** when the hybrid player reaches 2900 (success), or at the approach's limit: the last three architecture ideas each add under 10 Elo (SPRT) and doubling data or training time moves held-out loss by under 1%. "Consistent with his approach" means a learned evaluator over the board, executed by hand, scoring the positions the candidates lead to. Looking at replies is reported separately as an extension.
 
@@ -42,7 +42,7 @@ Phase gates are Tycho's decisions. At each gate, present the evidence and stop; 
 
 - **Machine:** Tycho's MacBook Air (M2, 16 GB). It is fanless, so long all-core runs throttle. Make long jobs resumable (append results per game, skip finished work on restart) and run them overnight.
 - **Stack:** Python 3.12 in a virtual environment at `.venv` (built by `scripts/setup.sh` with uv from the pinned `requirements.lock`; never install into the system Python), python-chess, PyTorch (MPS where it helps), NumPy. A pinned Stockfish release, Maia-3 through its UCI engine, fastchess or cutechess-cli for matches, Ordo for ratings. Add a compiled hot loop (Numba or Rust) only if match throughput falls short.
-- **Cloud:** allowed after Phase 5, or earlier if training time becomes a barrier. Discuss with Tycho first; the likely first use is the Phase 3 data-scaling runs.
+- **Cloud:** Modal, from Phase 1 (ADR 0002), within Tycho's spending limit of $42.50 a month, free credit included. Estimate the cost of each large run first. Never read, print or commit `~/.modal.toml`.
 
 ## Data
 

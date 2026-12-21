@@ -1,22 +1,21 @@
-"""The hybrid player as a UCI engine, here with a perfect judge (Phase 0 ceiling).
+"""The hybrid player as a UCI engine: intuition, trigger, and calculation.
 
 On each move the intuition model (Maia-3, run as its own UCI program through the
 AGPL wrapper in agpl/maia_policy) gives its candidates in policy order, with
 their probabilities and value-head scores, and the move it would play. A critical-move trigger
 decides whether to calculate. On a routine move the intuition model's own move is
-played. On a critical move a deep Stockfish chooses the best of the top-k
-candidates (plus forcing moves if enabled).
+played. On a critical move the `decider` option says who chooses between the
+top-k candidates (plus forcing moves if enabled):
 
-Triggers:
-  every      every move is critical: the absolute ceiling.
-  oracle     critical when the judge's best candidate beats the intuition move by
-             more than `threshold` in expected score (0-1). Knows the answer, so
-             it is a ceiling for triggers, not something a human can do.
-  rule       a board rule from the manual (see rule_trigger), charged every move.
-  policy     the human's own sense of difficulty, at no cost: critical when the
-             intuition model's most likely move has probability below `threshold`.
-  maiavalue  an alternative sense: critical when Maia-3's value head spreads its
-             top-k candidates by more than `threshold` in expected score.
+    judge   a deep Stockfish, the perfect judge that measures the ceiling
+    calc    Max Calculation (hce.calc) with a memorised evaluator, its time
+            divided by a time strategy (hce.timing) and charged to the cost
+            ledger. When the game's hours run out, intuition plays on.
+
+The trigger is chosen by the `trigger` and `threshold` options; see
+src/hce/triggers.py for the choices. With `record_labels` the judge also scores
+every move, logging the gap between its best candidate and the intuition move as
+a training label for triggers.
 
 Each decision is appended as JSON to $HCE_MOVELOG_DIR/moves_<pid>.jsonl.
 """
@@ -35,12 +34,25 @@ import chess
 import chess.engine
 
 from . import players
+from .calc import MaxCalculation, Settings, forcing as forcing_moves, pattern_seconds
 from .config import ROOT, path
+from .cost import Ledger, OutOfTime
+from .evaluators import make_evaluator
+from .serving import SharedMaia
+from .timing import calc_cfg, choose_pattern, difficulty, make_strategy
+from .triggers import Context, make_trigger
 
 OPTIONS = {  # name: (type, default)
     "elo": ("spin", 1500), "k": ("spin", 3), "trigger": ("string", "every"),
     "threshold": ("string", "0.05"), "forcing": ("check", "false"),
-    "judge_nodes": ("spin", 1_000_000),
+    "judge_nodes": ("spin", 1_000_000), "record_labels": ("check", "false"),
+    "decider": ("string", "judge"), "evaluator": ("string", "material"),
+    "strategy": ("string", "even"), "budget_hours": ("string", str(calc_cfg()["time"]["budget_hours"])),
+    "expected_critical": ("string", str(calc_cfg()["time"]["expected_critical"])),
+    "pattern": ("string", "auto"),  # or a fixed size, for tests of one size
+    "backup": ("string", "best"), "forcing_replies": ("check", "false"),
+    "recaptures": ("check", "true"), "margin": ("string", "0"),
+    "error_rate": ("string", "0"), "cost_scale": ("string", "1"),
 }
 
 
@@ -106,91 +118,108 @@ class MaiaClient:
             self.p.kill()
 
 
-def forcing_moves(board: chess.Board) -> list[chess.Move]:
-    """Checks, captures and promotions: what a human lists in under 30 s."""
-    return [m for m in board.legal_moves
-            if board.is_capture(m) or board.gives_check(m) or m.promotion]
-
-
-VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
-
-
-def _under_threat(board: chess.Board, sq: int) -> bool:
-    """Piece on sq is attacked by a cheaper piece, or attacked and undefended."""
-    piece = board.piece_at(sq)
-    attackers = board.attackers(not piece.color, sq)
-    if not attackers:
-        return False
-    if not board.attackers(piece.color, sq):
-        return True
-    return min(VALUE[board.piece_type_at(a)] for a in attackers) < VALUE[piece.piece_type]
-
-
-def rule_trigger(board: chess.Board) -> bool:
-    """The manual's critical-move rule, checkable at a glance:
-    1. I am in check, or the opponent's last move was a capture;
-    2. one of my pieces is attacked by a cheaper piece, or attacked and undefended;
-    3. I can capture an undefended piece, or a piece worth at least the capturer;
-    4. three or more enemy pieces bear on my king's zone.
-    """
-    if board.is_check():
-        return True
-    if board.move_stack:
-        last = board.pop()
-        was_capture = board.is_capture(last)
-        board.push(last)
-        if was_capture:
-            return True
-    us = board.turn
-    for sq in board.pieces(chess.PAWN, us) | board.pieces(chess.KNIGHT, us) | board.pieces(chess.BISHOP, us) \
-            | board.pieces(chess.ROOK, us) | board.pieces(chess.QUEEN, us):
-        if _under_threat(board, sq):
-            return True
-    for m in board.legal_moves:
-        if board.is_capture(m) and not board.is_en_passant(m):
-            victim = board.piece_type_at(m.to_square)
-            if VALUE[victim] >= VALUE[board.piece_type_at(m.from_square)] or not board.attackers(not us, m.to_square):
-                return True
-    king = board.king(us)
-    zone = chess.SquareSet(chess.BB_KING_ATTACKS[king]) | chess.SquareSet.from_square(king)
-    attackers = set()
-    for sq in zone:
-        attackers |= set(board.attackers(not us, sq))
-    return len(attackers) >= 3
-
-
 class Hybrid:
     def __init__(self, seed: int):
         self.seed = seed
         self.opts = {k: str(v[1]) for k, v in OPTIONS.items()}
         self.maia = None
+        self.shared = False  # intuition from the batched server (hce.serving)
         self.judge = None
         self.board = chess.Board()
         self.position_line = "position startpos"
+        self.calc = None
         logdir = os.environ.get("HCE_MOVELOG_DIR")
         self.log = open(os.path.join(logdir, f"moves_{os.getpid()}.jsonl"), "a") if logdir else None
 
     def ensure_started(self) -> None:
         if self.maia is None:
-            self.maia = MaiaClient(int(self.opts["elo"]), self.seed)
-        if self.judge is None:
+            shared, elo = os.environ.get("HCE_MAIA_SOCKET"), int(self.opts["elo"])
+            self.shared = bool(shared) and self.opts["decider"] == "calc" and self.opts["trigger"] != "maiavalue"
+            self.maia = SharedMaia(shared, elo, self.seed) if self.shared else MaiaClient(elo, self.seed)
+        if self.opts["decider"] == "calc" and self.calc is None:
+            self.new_game()
+        needs_judge = self.opts["decider"] == "judge" or self.opts["trigger"] == "oracle" \
+            or self.opts["record_labels"] == "true"
+        if self.judge is None and needs_judge:
             self.judge = chess.engine.SimpleEngine.popen_uci(str(path("stockfish")))
             self.judge.configure({"Threads": 1, "Hash": 64})
 
+    def new_game(self) -> None:
+        """Fresh time budget and time strategy; both last one game."""
+        o = self.opts
+        self.ev = make_evaluator(o["evaluator"])
+        scale = float(o["cost_scale"])
+        self.patterns = {n: tuple(p) for n, p in calc_cfg()["patterns"].items()}
+        self.planned = {n: pattern_seconds(p, self.ev, scale) + Ledger(scale=scale).price_of("propose_candidates")
+                        for n, p in self.patterns.items()}
+        self.strategy = make_strategy(o["strategy"], float(o["budget_hours"]), float(o["expected_critical"]))
+        self.calc = Ledger(limit=float(o["budget_hours"]) * 3600, scale=scale)
+
+    def intuition(self) -> tuple[str, list[Candidate]]:
+        """The intuition model on the game's position: (its move, candidates)."""
+        if not self.shared:
+            return self.maia.query(self.position_line)
+        move, policy = self.maia.query(self.board)
+        return move, [Candidate(m, None, p) for m, p in policy]
+
+    def propose(self, line: list[chess.Move]) -> list[tuple[chess.Move, float]]:
+        """The human's intuition after `line`: its likeliest moves."""
+        if self.shared:
+            board = self.board.copy()
+            for m in line:
+                board.push(m)
+            return [(chess.Move.from_uci(m), p) for m, p in self.maia.query(board)[1]]
+        sep = " " if " moves " in self.position_line else " moves "
+        _, cands = self.maia.query(self.position_line + sep + " ".join(m.uci() for m in line))
+        return [(chess.Move.from_uci(c.move), c.policy) for c in cands]
+
+    def calculate(self, cands: list[Candidate], pool: list[chess.Move], sampled: chess.Move):
+        """Max Calculation within the time strategy's allowance: (move, log fields)."""
+        ledger, before = self.calc, self.calc.seconds
+        hard = difficulty(cands[0].policy)
+        allowance = self.strategy.allowance(ledger.limit - ledger.seconds, hard)
+        size = self.opts["pattern"]
+        if size == "auto":
+            size = choose_pattern(allowance, self.planned)
+        # The intuitive choice: the move the player would have made, if it is a candidate.
+        intuitive = sampled if sampled in pool else pool[0]
+        info = {"difficulty": round(hard, 4), "allowance": round(allowance, 1), "pattern": size}
+        if size is None:
+            return intuitive, info
+        settings = Settings(self.opts["backup"], self.opts["forcing_replies"] == "true",
+                            self.opts["recaptures"] == "true", float(self.opts["margin"]),
+                            float(self.opts["error_rate"]), self.seed)
+        pattern = self.patterns[size]
+        if self.opts["forcing"] == "true":  # extra candidates widen the first step
+            pattern = (len(pool), *pattern[1:])
+        calc = MaxCalculation(self.ev, self.propose, settings, ledger)
+        try:
+            ledger.charge({"propose_candidates": 1})
+            res = calc.run(self.board, pool, intuitive, pattern)
+        except OutOfTime:
+            return intuitive, info | {"finished": False}
+        return res.move, info | {
+            "calc_seconds": round(ledger.seconds - before, 1), "leaves": res.leaves, "finished": res.finished,
+            "calc_scores": {m.uci(): round(v, 2) for m, v in res.scores.items()},
+            "max_held": ledger.max_held, "max_visualised": ledger.max_visualised}
+
     def judge_scores(self, moves: list[chess.Move]) -> dict[chess.Move, float]:
+        """Expected score (0 to 1) of each move, best first. The order comes from
+        the raw scores, so moves whose expected scores round to the same value,
+        as in won or lost positions, still rank correctly. Equal scores keep the
+        order of `moves`."""
         nodes = int(self.opts["judge_nodes"])
         infos = self.judge.analyse(self.board, chess.engine.Limit(nodes=nodes),
                                    multipv=len(moves), root_moves=moves)
-        out = {}
-        for info in infos:
-            if "pv" in info and info["pv"]:
-                s = info["score"].pov(self.board.turn)
-                out[info["pv"][0]] = s.wdl(model="sf", ply=self.board.ply()).expectation()
-        return out
+        scored = [(info["score"].pov(self.board.turn), info["pv"][0]) for info in infos if info.get("pv")]
+        scored.sort(key=lambda x: moves.index(x[1]))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        # Phase 0 used the sf12 model, so the oracle trigger's threshold refers to it.
+        return {m: s.wdl(model="sf12", ply=self.board.ply()).expectation() for s, m in scored}
 
     def choose(self) -> chess.Move:
         t0 = time.time()
-        sampled_uci, cands = self.maia.query(self.position_line)
+        sampled_uci, cands = self.intuition()
         sampled = chess.Move.from_uci(sampled_uci)
         k = int(self.opts["k"])
         top = [chess.Move.from_uci(c.move) for c in cands[:k]]
@@ -200,37 +229,41 @@ class Hybrid:
             extra = [m for m in forcing_moves(self.board) if m not in pool]
             n_forcing = len(extra)
             pool += extra
-        trigger = self.opts["trigger"]
-        threshold = float(self.opts["threshold"])
-        scores = None
-        if trigger == "every":
-            critical = True
-        elif trigger == "rule":
-            critical = rule_trigger(self.board)
-        elif trigger == "policy":
-            critical = cands[0].policy < threshold
-        elif trigger == "maiavalue":
-            vals = [c.value for c in cands[:k]]
-            critical = len(vals) > 1 and max(vals) - min(vals) > threshold
-        elif trigger == "oracle":
+        trigger = make_trigger(self.opts["trigger"], float(self.opts["threshold"]))
+        ctx = Context(self.board, cands, k, pool, sampled, self.judge_scores)
+        decision = trigger.decide(ctx)
+        critical, scores = decision.critical, decision.scores or None
+        if self.opts["record_labels"] == "true" and scores is None:
             scores = self.judge_scores(list(dict.fromkeys(pool + [sampled])))
-            critical = max(scores[m] for m in pool if m in scores) - scores.get(sampled, 0.0) > threshold
-        else:
-            raise ValueError(trigger)
-        if critical and len(pool) > 1:
+        gap = None
+        if scores and sampled in scores:
+            gap = max(scores[m] for m in pool if m in scores) - scores[sampled]
+        extra_log = {}
+        if self.calc is not None and self.opts["decider"] == "calc":
+            try:
+                self.calc.charge_seconds(decision.human_seconds)
+            except OutOfTime:
+                critical = False
+            if critical and len(pool) > 1:
+                move, extra_log = self.calculate(cands, pool, sampled)
+            else:
+                move = sampled
+            extra_log["game_seconds"] = round(self.calc.seconds, 1)
+        elif critical and len(pool) > 1:
             if scores is None:
                 scores = self.judge_scores(pool)
-            move = max((m for m in pool if m in scores), key=lambda m: scores[m])
+            move = next(m for m in scores if m in pool)  # best first
         else:
             move = sampled
         if self.log:
             self.log.write(json.dumps({
-                "fen": self.board.fen(), "ply": self.board.ply(), "trigger": trigger,
+                "fen": self.board.fen(), "ply": self.board.ply(), "trigger": trigger.name,
+                "trigger_seconds": decision.human_seconds, "label_gap": gap,
                 "critical": critical, "sampled": sampled_uci, "top": [m.uci() for m in top],
-                "maia_values": [round(c.value, 3) for c in cands[:k]],
+                "maia_values": [c.value and round(c.value, 3) for c in cands[:k]],
                 "maia_policy": [round(c.policy, 4) for c in cands[:k]],
                 "n_forcing": n_forcing, "played": move.uci(), "changed": move != sampled,
-                "secs": round(time.time() - t0, 3)}) + "\n")
+                **extra_log, "secs": round(time.time() - t0, 3)}) + "\n")
             self.log.flush()
         return move
 
@@ -255,6 +288,7 @@ class Hybrid:
                 print("readyok", flush=True)
             elif line == "ucinewgame":
                 self.board = chess.Board()
+                self.calc = None
             elif cmd == "position":
                 self.position_line = line
                 t = line.split()
