@@ -72,3 +72,18 @@ def test_a_leaf_is_charged_only_for_what_changed():
     quiet, pawn = (ev.leaf_ops(ev.advance(root, board, chess.Move.from_uci(u))) for u in ("g1f3", "e2e4"))
     assert quiet["test_pattern"] < pawn["test_pattern"]  # pawn features only after a pawn move
     assert quiet["recall_value"] == quiet["add_subtract"] > 0 and not quiet["multiply"]
+
+
+def test_small_numbers_still_compare_in_centipawns():
+    """A design memorised in tens of centipawns must mix with material counts and
+    with the order setting, which are in centipawns."""
+    import torch
+
+    from hce.train import LinearModel, designs
+    for name in ("p2-stage-split10", "p2-split"):
+        model = LinearModel(designs()[name])
+        with torch.no_grad():
+            model.extra.zero_()
+        ev = model.to_evaluator(name)
+        queen_down = chess.Board("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1")
+        assert ev.evaluate(queen_down) / ev.unit == -900

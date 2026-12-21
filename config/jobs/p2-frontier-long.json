@@ -1,0 +1,24 @@
+[
+ {
+  "type": "rate",
+  "run": "p2-frontier-long",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "strategy": "even",
+   "budget_hours": 200,
+   "patterns": "3x3x3x3",
+   "order": "20/110"
+  },
+  "guess": 1900,
+  "target": 27,
+  "max_games": 700,
+  "chunks": 6
+ }
+]

@@ -5,9 +5,15 @@
 #   squares  full: one value per piece and mirrored square
 #            rank and file: piece value + rank value + file value
 #   groups   positional feature groups of hce.features
+#   learn    calculation: from whole 3 x 3 calculations
+#            positions: from the position right after each candidate
+#            results: from game results alone
+#            deep: adds one score per candidate to material at the end of deeper lines
+#   limit    centipawns, the most a "deep" design may add or take away
 #   grain    centipawns in one memorised unit: 10 gives mostly one- and two-digit values
 
 [base]
+learn = "calculation"
 blend = "taper"
 squares = "full"
 groups = ["mobility", "pawns", "king", "threats", "specifics", "tempo"]
@@ -15,6 +21,8 @@ grain = 1
 
 [designs]
 p2-full = {}
+# The same tables tuned on game results alone, Texel-style.
+p2-texel = {learn = "results"}
 p2-split = {squares = "rank and file"}
 p2-stage = {blend = "stage"}
 p2-stage-split = {blend = "stage", squares = "rank and file"}
@@ -22,3 +30,18 @@ p2-stage-split10 = {blend = "stage", squares = "rank and file", grain = 10}
 p2-squares = {groups = []}
 p2-stage-squares = {blend = "stage", groups = []}
 p2-stage-squares10 = {blend = "stage", groups = [], grain = 10}
+
+# Added once per candidate to material counted at the end of deep lines.
+p2-add = {learn = "deep", limit = 200}
+p2-add10 = {learn = "deep", limit = 200, blend = "stage", squares = "rank and file", grain = 10}
+p2-add-lean10 = {learn = "deep", limit = 200, blend = "stage", squares = "rank and file", grain = 10, groups = ["mobility", "pawns", "threats"]}
+
+# Ablations: p2-add without one feature group, with squares only, and in floating point.
+p2-add-no-mobility = {learn = "deep", limit = 200, groups = ["pawns", "king", "threats", "specifics", "tempo"]}
+p2-add-no-pawns = {learn = "deep", limit = 200, groups = ["mobility", "king", "threats", "specifics", "tempo"]}
+p2-add-no-king = {learn = "deep", limit = 200, groups = ["mobility", "pawns", "threats", "specifics", "tempo"]}
+p2-add-no-threats = {learn = "deep", limit = 200, groups = ["mobility", "pawns", "king", "specifics", "tempo"]}
+p2-add-no-specifics = {learn = "deep", limit = 200, groups = ["mobility", "pawns", "king", "threats", "tempo"]}
+p2-add-no-tempo = {learn = "deep", limit = 200, groups = ["mobility", "pawns", "king", "threats", "specifics"]}
+p2-add-only-squares = {learn = "deep", limit = 200, groups = []}
+p2-add-float = {learn = "deep", limit = 200, grain = 0.01}

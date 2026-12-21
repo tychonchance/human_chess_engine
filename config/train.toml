@@ -10,3 +10,6 @@ learning_rate = 4.0      # centipawns per step, decayed to zero along a cosine
 smoothness = 1e-8        # penalty on squared differences between neighbouring squares; 1e-6 flattens the tables
 score_weight = 1.0       # weight of the score loss over candidates (linear designs)
 rounded_epochs = 3       # further epochs with whole-number weights in the loop (linear designs)
+choice_weight = 20.0     # weight of the choice loss over whole calculations (linear designs)
+choice_scale = 60.0      # centipawns over which a choice between candidates softens, in training
+deep_scale = 10.0        # the same for designs that add to deep lines

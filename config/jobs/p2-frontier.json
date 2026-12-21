@@ -1,0 +1,46 @@
+[
+ {
+  "type": "rate",
+  "run": "p2-frontier",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "order": "20/110",
+   "strategy": "even",
+   "budget_hours": 200,
+   "patterns": "2x2x1"
+  },
+  "guess": 1810,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ },
+ {
+  "type": "rate",
+  "run": "p2-frontier",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "order": "20/110",
+   "strategy": "even",
+   "budget_hours": 200,
+   "patterns": "3x3x2x2"
+  },
+  "guess": 1860,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 12
+ }
+]

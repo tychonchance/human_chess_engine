@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import players
-from .config import PLATFORM, RAW, ROOT, path, provenance
+from .config import PLATFORM, RAW, ROOT, path, provenance, stable_hash
 from .io import append_jsonl, atomic_write_text, read_jsonl
 
 
@@ -37,7 +37,10 @@ class MatchSpec:
 
     @property
     def dir(self) -> Path:
-        return RAW / self.run / f"{players.name(self.a)}__vs__{players.name(self.b)}"
+        names = [players.name(self.a), players.name(self.b)]
+        if len("__vs__".join(names)) > 240:  # file systems allow 255
+            names = [f"{n[:100]}~{stable_hash(n)[:12]}" for n in names]
+        return RAW / self.run / "__vs__".join(names)
 
     def spec(self) -> dict:
         return {"a": self.a, "b": self.b, "maxmoves": self.maxmoves,
@@ -112,6 +115,9 @@ def play_chunk(m: MatchSpec, i: int, attempts: int = 3) -> dict:
         games = text.count("[Result ")
         if games != 2 * m.pairs_per_chunk:
             raise RuntimeError(f"{part}: expected {2 * m.pairs_per_chunk} games, got {games}; see {log}")
+        if crashed := text.count('[Termination "abandoned"]'):
+            # fastchess scores a crash as a loss, which would pass for a weak player.
+            raise RuntimeError(f"{part}: an engine crashed in {crashed} of {games} games; see {log}")
         forfeits = text.count('[Termination "time forfeit"]')
         if not forfeits:
             break

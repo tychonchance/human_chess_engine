@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import socket
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
@@ -33,7 +35,8 @@ HISTORY = 8  # positions the model sees
 def can_share(p: dict) -> bool:
     """Players whose intuition can come from the shared server: it gives move
     probabilities, not the value head's scores."""
-    return p["kind"] == "hybrid" and p.get("decider") == "calc" and p.get("trigger") != "maiavalue"
+    return p["kind"] == "hybrid" and p.get("decider") in ("calc", "first") \
+        and p.get("trigger") in ("every", "policy", "rule")
 
 
 @contextmanager
@@ -54,12 +57,27 @@ def maia_server(device: str, batch: int = 64):
         p.wait()
 
 
+def connect(path: str, patience: float = 60) -> socket.socket:
+    """Connect to the server, trying again while it refuses: macOS lets only 128
+    connections wait at once, and several chunks starting together make more."""
+    deadline = time.monotonic() + patience
+    while True:
+        conn = socket.socket(socket.AF_UNIX)
+        try:
+            conn.connect(path)
+            return conn
+        except (ConnectionRefusedError, BlockingIOError):  # macOS, Linux
+            conn.close()
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(random.uniform(0.05, 0.5))
+
+
 class SharedMaia:
     """The hybrid player's side of the connection."""
 
     def __init__(self, path: str, elo: int, seed: int):
-        conn = socket.socket(socket.AF_UNIX)
-        conn.connect(path)
+        conn = connect(path)
         self.f, self.elo, self.seed = conn.makefile("rwb"), elo, seed
 
     def query(self, board: chess.Board) -> tuple[str, list[tuple[str, float]]]:

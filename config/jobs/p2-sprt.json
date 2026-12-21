@@ -1,0 +1,76 @@
+[
+ {
+  "type": "sprt",
+  "run": "p2-sprt",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "strategy": "adaptive",
+   "positional": "weights/p2-add10.json",
+   "patterns": "2x2x1/3x2x1/3x3x2",
+   "order": "45/110",
+   "plan_share": 1
+  },
+  "b": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "strategy": "adaptive",
+   "patterns": "2x2/3x2x1/3x3x2",
+   "plan_share": 0.65,
+   "order": "20/110"
+  },
+  "elo0": 0,
+  "elo1": 20,
+  "max_pairs": 1500,
+  "chunks": 12
+ },
+ {
+  "type": "sprt",
+  "run": "p2-sprt",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "strategy": "adaptive",
+   "positional": "weights/p2-add10.json",
+   "patterns": "2x2x1/3x2x1/3x3x2",
+   "order": "45/110",
+   "plan_share": 1
+  },
+  "b": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "weights/pesto-mirrored.json",
+   "strategy": "adaptive",
+   "patterns": "2x2x1/3x2x1/3x3x2",
+   "order": "30/80",
+   "plan_share": 0.95
+  },
+  "elo0": 0,
+  "elo1": 20,
+  "max_pairs": 1500,
+  "chunks": 12
+ }
+]

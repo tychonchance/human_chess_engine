@@ -51,3 +51,12 @@ def test_rerun_plays_nothing_and_repairs_the_ledger(spec, monkeypatch):
     assert len(calls) == 1
     rows = [json.loads(x) for x in (matches.RAW / "t" / "ledger.jsonl").read_text().splitlines()]
     assert [r["chunk"] for r in rows] == [0]
+
+
+def test_long_player_names_still_make_a_valid_folder():
+    from hce import players
+    from hce.matches import MatchSpec
+    a, b = (players.hybrid(elo=1500, k=3, decider="calc", patterns="2x2x1/3x2x1/3x3x2", order=o, strategy="adaptive",
+                           evaluator="weights/a-rather-long-name-for-an-evaluator.json", captures="settle") for o in ("1/2", "1/3"))
+    ab, ba = MatchSpec("r", a, b, 1).dir.name, MatchSpec("r", b, a, 1).dir.name
+    assert len(ab) < 255 and ab != ba and ab.split("__vs__") == ba.split("__vs__")[::-1]

@@ -6,6 +6,8 @@ Measured on 13 December 2026, branch `phase1/engine`. Ratings use the measured s
 
 The shared engine, data pipeline and benchmarks work. Seven of the eight acceptance criteria are met; the known-gap check failed and led to the new rating scale. The first trained evaluator lifts the simulated 1500 player from 1448 ± 20 to 1708 ± 15, about 260 points, for 3.5 hours of calculation a game.
 
+> **Correction, 14 December 2026.** Phase 2 added a control player that plays the first move to come to mind on critical moves and never calculates. It rates 1752 ± 20, at least as high as this evaluator. The gain reported below therefore shows the value of preferring likelier moves, not of the calculation. See [phase2-results.md](phase2-results.md).
+
 ## Acceptance criteria
 
 | Criterion | Result |

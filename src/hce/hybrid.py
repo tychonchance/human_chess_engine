@@ -8,6 +8,8 @@ played. On a critical move the `decider` option says who chooses between the
 top-k candidates (plus forcing moves if enabled):
 
     judge   a deep Stockfish, the perfect judge that measures the ceiling
+    first   the candidate that came to mind first: no calculation at all, the
+            control that shows what the calculation itself adds
     calc    Max Calculation (hce.calc) with a memorised evaluator, its time
             divided by a time strategy (hce.timing) and charged to the cost
             ledger. When the game's hours run out, intuition plays on.
@@ -47,11 +49,16 @@ OPTIONS = {  # name: (type, default)
     "threshold": ("string", "0.05"), "forcing": ("check", "false"),
     "judge_nodes": ("spin", 1_000_000), "record_labels": ("check", "false"),
     "decider": ("string", "judge"), "evaluator": ("string", "material"),
+    "positional": ("string", "none"),  # weights that add one score per candidate: see hce.calc
+    "plan_share": ("string", "1"),  # of a pattern's planned cost, what dropping lines usually leaves
     "strategy": ("string", "even"), "budget_hours": ("string", str(calc_cfg()["time"]["budget_hours"])),
     "expected_critical": ("string", str(calc_cfg()["time"]["expected_critical"])),
     "pattern": ("string", "auto"),  # or a fixed size, for tests of one size
+    "patterns": ("string", "config"),  # sizes to choose from: config/calc.toml, or such as "2x2/2x3x2"
     "backup": ("string", "best"), "forcing_replies": ("check", "false"),
-    "recaptures": ("check", "true"), "margin": ("string", "0"),
+    "captures": ("string", "recaptures"),  # or settle, or none: see hce.calc
+    "margin": ("string", "0"),
+    "order": ("string", "none"),  # e.g. "20/60": see hce.calc.Settings
     "error_rate": ("string", "0"), "cost_scale": ("string", "1"),
 }
 
@@ -134,7 +141,7 @@ class Hybrid:
     def ensure_started(self) -> None:
         if self.maia is None:
             shared, elo = os.environ.get("HCE_MAIA_SOCKET"), int(self.opts["elo"])
-            self.shared = bool(shared) and self.opts["decider"] == "calc" and self.opts["trigger"] != "maiavalue"
+            self.shared = bool(shared) and self.opts["decider"] in ("calc", "first") and self.opts["trigger"] in ("every", "policy", "rule")
             self.maia = SharedMaia(shared, elo, self.seed) if self.shared else MaiaClient(elo, self.seed)
         if self.opts["decider"] == "calc" and self.calc is None:
             self.new_game()
@@ -148,9 +155,11 @@ class Hybrid:
         """Fresh time budget and time strategy; both last one game."""
         o = self.opts
         self.ev = make_evaluator(o["evaluator"])
+        self.positional = None if o["positional"] == "none" else make_evaluator(o["positional"])
         scale = float(o["cost_scale"])
-        self.patterns = {n: tuple(p) for n, p in calc_cfg()["patterns"].items()}
-        self.planned = {n: pattern_seconds(p, self.ev, scale) + Ledger(scale=scale).price_of("propose_candidates")
+        self.patterns = {n: tuple(p) for n, p in calc_cfg()["patterns"].items()} if o["patterns"] == "config" \
+            else {n: tuple(map(int, n.split("x"))) for n in o["patterns"].split("/")}
+        self.planned = {n: float(o["plan_share"]) * pattern_seconds(p, self.ev, scale, o["captures"], self.positional) + Ledger(scale=scale).price_of("propose_candidates")
                         for n, p in self.patterns.items()}
         self.strategy = make_strategy(o["strategy"], float(o["budget_hours"]), float(o["expected_critical"]))
         self.calc = Ledger(limit=float(o["budget_hours"]) * 3600, scale=scale)
@@ -182,17 +191,19 @@ class Hybrid:
         if size == "auto":
             size = choose_pattern(allowance, self.planned)
         # The intuitive choice: the move the player would have made, if it is a candidate.
-        intuitive = sampled if sampled in pool else pool[0]
+        # A player who weighs the order in which moves come to mind falls back on the first.
+        intuitive = sampled if sampled in pool and self.opts["order"] == "none" else pool[0]
         info = {"difficulty": round(hard, 4), "allowance": round(allowance, 1), "pattern": size}
         if size is None:
             return intuitive, info
-        settings = Settings(self.opts["backup"], self.opts["forcing_replies"] == "true",
-                            self.opts["recaptures"] == "true", float(self.opts["margin"]),
-                            float(self.opts["error_rate"]), self.seed)
+        settings = Settings(backup=self.opts["backup"], forcing_replies=self.opts["forcing_replies"] == "true",
+                            captures=self.opts["captures"], margin=float(self.opts["margin"]),
+                            error_rate=float(self.opts["error_rate"]), seed=self.seed,
+                            order=() if self.opts["order"] == "none" else tuple(map(float, self.opts["order"].split("/"))))
         pattern = self.patterns[size]
         if self.opts["forcing"] == "true":  # extra candidates widen the first step
             pattern = (len(pool), *pattern[1:])
-        calc = MaxCalculation(self.ev, self.propose, settings, ledger)
+        calc = MaxCalculation(self.ev, self.propose, settings, ledger, self.positional)
         try:
             ledger.charge({"propose_candidates": 1})
             res = calc.run(self.board, pool, intuitive, pattern)
@@ -249,6 +260,8 @@ class Hybrid:
             else:
                 move = sampled
             extra_log["game_seconds"] = round(self.calc.seconds, 1)
+        elif critical and self.opts["decider"] == "first":
+            move = pool[0]
         elif critical and len(pool) > 1:
             if scores is None:
                 scores = self.judge_scores(pool)

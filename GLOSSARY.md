@@ -50,6 +50,10 @@ _Avoid_: oracle (reserved for the oracle **Trigger**)
 **Ceiling**:
 The strength of a **Hybrid player** whose **Judge** always picks the best **Candidate**: the most any **Evaluator** could add for a given candidate set and **Trigger**.
 
+**Control**:
+A **Hybrid player** that never calculates: on a **Critical move** it plays the first **Candidate** to come to mind. A design is useful only if it beats the control.
+_Avoid_: baseline (reserved for evaluators)
+
 **Anchor**:
 A strength-limited Stockfish whose nominal rating is held fixed to define the rating scale.
 
