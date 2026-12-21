@@ -261,10 +261,15 @@ class SmallNet(Evaluator):
     Inputs: 12 piece kinds x 64 squares, White to move, four castling rights.
     """
 
-    def __init__(self, w1, b1, w2, b2, w3, b3, name="smallnet"):
+    def __init__(self, w1, b1, w2, b2, w3, b3, name="smallnet", unit=1, nominal_leaf=None):
         self.w1, self.b1, self.w2, self.b2, self.w3, self.b3 = w1, b1, w2, b2, w3, b3
-        self.name = name
+        self.name, self.unit, self.nominal = name, unit, nominal_leaf
         self.numbers_held = len(b1)
+
+    @classmethod
+    def load(cls, file: Path) -> "SmallNet":
+        d = json.loads(Path(file).read_text())
+        return cls(*(d[k] for k in ("w1", "b1", "w2", "b2", "w3", "b3")), d["name"], d["unit"], d.get("nominal_leaf"))
 
     @classmethod
     def random(cls, hidden=(16, 16), seed=0, inputs=773, name="smallnet-random"):
@@ -338,6 +343,15 @@ class SmallNet(Evaluator):
         n = h1 * h2 + h2
         return Counter(recall_value=n, multiply=n, add_subtract=n, compare_branch=h1 + h2)
 
+    def leaf_ops(self, state):
+        """A unit at zero passes nothing on, so a human skips its products."""
+        h1, h2 = sum(a > 0 for a in state), sum(h > 0 for h in self._hidden(state))
+        n = h1 * len(self.b2) + h2
+        return Counter(recall_value=n, multiply=n, add_subtract=n, compare_branch=len(self.b1) + len(self.b2))
+
+    def nominal_leaf_ops(self):
+        return Counter(self.nominal or self.score_ops())
+
     def full_ops(self, board):
         n = (len(board.piece_map()) + 5) * len(self.b1)
         return Counter(recall_value=n, add_subtract=n) + self.score_ops()
@@ -348,7 +362,7 @@ class SmallNet(Evaluator):
 
     def export(self):
         return {"kind": "smallnet", "name": self.name, "w1": self.w1, "b1": self.b1, "w2": self.w2,
-                "b2": self.b2, "w3": self.w3, "b3": self.b3}
+                "b2": self.b2, "w3": self.w3, "b3": self.b3, "unit": self.unit, "nominal_leaf": self.nominal}
 
 
 def make_evaluator(spec: str) -> Evaluator:
@@ -359,8 +373,11 @@ def make_evaluator(spec: str) -> Evaluator:
         return SmallNet.random()
     file = ROOT / spec
     if file.suffix == ".json" and file.exists():
-        if json.loads(file.read_text())["kind"] == "linear":
+        kind = json.loads(file.read_text())["kind"]
+        if kind == "linear":
             from .linear import Linear
             return Linear.load(file)
+        if kind == "smallnet":
+            return SmallNet.load(file)
         return Tapered.load(file)
     raise ValueError(f"unknown evaluator {spec!r}")

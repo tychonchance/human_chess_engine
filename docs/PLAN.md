@@ -227,6 +227,8 @@ Score = (middlegame × phase + endgame × (24 − phase)) / 24, where phase coun
 
 Phase 3 answers whether Deutsch's idea would have worked with more time, and supplies Track B candidates for Objective 1. It tests the idea as he meant it to be used: intuition plays, and Max Calculations settle critical moves.
 
+**Order of work** (agreed on 21 December 2026, [ADR 0005](adr/0005-phase-3-starts-with-distillation.md)): Max's exact network distilled from Stockfish comes first, rated with no time limit and then at 5 hours a game. The faithful copy (3a) follows as a small comparison. The rest of 3b and 3c depends on the result.
+
 ### Definitions fixed before any run
 
 - **"Worked"** means Carlsen's level. The track ends in success if the hybrid player reaches 2900 on the anchored scale. Otherwise it ends at the approach's limit, once every reasonable architecture consistent with his approach has been tried and training has converged. Club (1800) and master (2200) levels are reported along the way.

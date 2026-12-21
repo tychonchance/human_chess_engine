@@ -1,0 +1,22 @@
+# Networks of Max Deutsch's kind, trained by `python -m hce.net weights/NAME.json`.
+# Each design changes the base. score, rank, choice and fishtest are loss weights:
+# see src/hce/net.py.
+
+[base]
+hidden = [16, 16]       # Max's size: 12,640 weights besides the offsets
+digits = 2              # of each memorised weight
+fishtest = 1.0
+score = 1.0
+rank = 1.0
+choice = 0.0
+batch = 18432           # positions of each kind per step
+steps = 24000
+learning_rate = 0.005
+weight_decay = 0.0
+seed = 1
+
+[designs]
+# Stockfish's scores of positions, and its ranking of the candidates.
+p3-max = {}
+# The same, and also the choice that whole calculations lead to.
+p3-max-choice = {choice = 20.0}
