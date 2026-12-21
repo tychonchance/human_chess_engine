@@ -41,6 +41,20 @@ def test_the_model_and_the_whole_number_evaluator_agree():
     assert max(abs(v) for r in ev.w1 for v in r) == 99
 
 
+def test_material_plus_a_network_agrees_in_training_and_play():
+    torch.manual_seed(2)
+    ev, bs = to_evaluator(Net((4, 4), material=True), "x"), boards(40, 2)
+    assert ev.numbers_held == 5
+    got = from_evaluator(ev, material=True).double()(rows(bs)).detach().numpy() * 250
+    want = [ev.evaluate(b) / ev.unit for b in bs]
+    assert got == pytest.approx(want, abs=max(5, 20 * 0.5 / ev.unit))  # piece values are rounded
+    for b in bs:
+        for m in list(b.legal_moves)[:3]:
+            after = b.copy()
+            after.push(m)
+            assert ev.score(ev.advance(ev.start(b), b, m)) == ev.evaluate(after)
+
+
 def test_swapping_colours_matches_the_mirrored_position():
     m, bs = Net(), boards(20, 1)
     swap = torch.ones(20, dtype=torch.bool)

@@ -261,15 +261,18 @@ class SmallNet(Evaluator):
     Inputs: 12 piece kinds x 64 squares, White to move, four castling rights.
     """
 
-    def __init__(self, w1, b1, w2, b2, w3, b3, name="smallnet", unit=1, nominal_leaf=None):
+    def __init__(self, w1, b1, w2, b2, w3, b3, name="smallnet", unit=1, nominal_leaf=None,
+                 limit=float("inf")):
         self.w1, self.b1, self.w2, self.b2, self.w3, self.b3 = w1, b1, w2, b2, w3, b3
         self.name, self.unit, self.nominal = name, unit, nominal_leaf
         self.numbers_held = len(b1)
+        self.limit = limit  # centipawns, for a score added to other lines (hce.calc)
 
     @classmethod
     def load(cls, file: Path) -> "SmallNet":
         d = json.loads(Path(file).read_text())
-        return cls(*(d[k] for k in ("w1", "b1", "w2", "b2", "w3", "b3")), d["name"], d["unit"], d.get("nominal_leaf"))
+        return cls(*(d[k] for k in ("w1", "b1", "w2", "b2", "w3", "b3")), d["name"], d["unit"], d.get("nominal_leaf"),
+                   **{k: d[k] for k in ("material", "limit") if k in d})
 
     @classmethod
     def random(cls, hidden=(16, 16), seed=0, inputs=773, name="smallnet-random"):
@@ -362,7 +365,50 @@ class SmallNet(Evaluator):
 
     def export(self):
         return {"kind": "smallnet", "name": self.name, "w1": self.w1, "b1": self.b1, "w2": self.w2,
-                "b2": self.b2, "w3": self.w3, "b3": self.b3, "unit": self.unit, "nominal_leaf": self.nominal}
+                "b2": self.b2, "w3": self.w3, "b3": self.b3, "unit": self.unit, "nominal_leaf": self.nominal,
+                **({"limit": self.limit} if self.limit < float("inf") else {})}
+
+
+class MaterialNet(SmallNet):
+    """Material counting plus a small network that scores only what material misses.
+    Piece values are whole numbers in the network's own units."""
+
+    def __init__(self, *args, material: dict[str, int], **kw):
+        super().__init__(*args, **kw)
+        self.material, self.numbers_held = Material(material), self.numbers_held + 1
+
+    def start(self, board):
+        return super().start(board), self.material.start(board)
+
+    def advance(self, state, board, m):
+        return super().advance(state[0], board, m), self.material.advance(state[1], board, m)
+
+    def score(self, state):
+        return super().score(state[0]) + state[1]
+
+    def breakdown(self, board):
+        h2 = self._hidden(self.start(board)[0])
+        return {"bias": self.b3, **{f"unit {j}": h * w for j, (h, w) in enumerate(zip(h2, self.w3))},
+                **self.material.breakdown(board)}
+
+    def move_ops(self, board, m):
+        return super().move_ops(board, m) + self.material.move_ops(board, m)
+
+    def score_ops(self):
+        return super().score_ops() + Counter(add_subtract=1)
+
+    def leaf_ops(self, state):
+        return super().leaf_ops(state[0]) + Counter(add_subtract=1)
+
+    def full_ops(self, board):
+        return super().full_ops(board) + self.material.full_ops(board)
+
+    def memory(self):
+        a, b = super().memory(), self.material.memory()
+        return {k: a[k] + b[k] for k in a}
+
+    def export(self):
+        return super().export() | {"material": self.material.export()["values"]}
 
 
 def make_evaluator(spec: str) -> Evaluator:
@@ -378,6 +424,6 @@ def make_evaluator(spec: str) -> Evaluator:
             from .linear import Linear
             return Linear.load(file)
         if kind == "smallnet":
-            return SmallNet.load(file)
+            return (MaterialNet if "material" in json.loads(file.read_text()) else SmallNet).load(file)
         return Tapered.load(file)
     raise ValueError(f"unknown evaluator {spec!r}")

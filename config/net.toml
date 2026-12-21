@@ -1,5 +1,5 @@
 # Networks of Max Deutsch's kind, trained by `python -m hce.net weights/NAME.json`.
-# Each design changes the base. score, rank, choice, static, moves and fishtest are loss weights:
+# Each design changes the base. score, rank, choice, static, moves, deep and fishtest are loss weights:
 # see src/hce/net.py.
 
 [base]
@@ -11,6 +11,9 @@ rank = 1.0
 choice = 0.0
 static = 0.0
 moves = 0.0
+deep = 0.0
+material = false        # learn only what counting material misses
+limit = 0.0             # centipawns: the most a score added once per candidate may count
 batch = 18432           # positions of each kind per step
 steps = 24000
 learning_rate = 0.005
@@ -35,3 +38,9 @@ p3-one-32 = {hidden = [32, 16], moves = 1.0, static = 5.0, fishtest = 0.5}
 p3-one-64 = {hidden = [64, 32], moves = 1.0, static = 5.0, fishtest = 0.5}
 p3-one-256 = {hidden = [256, 32], moves = 1.0, static = 5.0, fishtest = 0.5}
 p3-one-1024 = {hidden = [1024, 32], moves = 1.0, static = 5.0, fishtest = 0.5}
+# Leaner designs. Material counting over long lines plus a network scored once per
+# candidate, after the likeliest reply, never counting for more than two pawns:
+p3-lean-once-4 = {hidden = [4, 4], material = true, limit = 200.0, deep = 20.0, moves = 0.5, fishtest = 0.5}
+p3-lean-once-16 = {material = true, limit = 200.0, deep = 20.0, moves = 0.5, fishtest = 0.5}
+# Material plus two units at the end of every line:
+p3-lean-leaf-2 = {hidden = [2, 2], material = true, choice = 20.0, moves = 0.5, fishtest = 0.5}
