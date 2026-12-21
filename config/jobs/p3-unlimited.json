@@ -1,0 +1,46 @@
+[
+ {
+  "type": "rate",
+  "run": "p3-unlimited",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "strategy": "even",
+   "budget_hours": 5000,
+   "evaluator": "weights/p3-max-long.json",
+   "patterns": "3x3x2",
+   "order": "45/150"
+  },
+  "guess": 1880,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 4
+ },
+ {
+  "type": "rate",
+  "run": "p3-unlimited",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "strategy": "even",
+   "budget_hours": 5000,
+   "evaluator": "weights/p3-max.json",
+   "patterns": "3",
+   "order": "150/200"
+  },
+  "guess": 1750,
+  "target": 20,
+  "max_games": 1200,
+  "chunks": 4
+ }
+]
