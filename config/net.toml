@@ -1,5 +1,5 @@
 # Networks of Max Deutsch's kind, trained by `python -m hce.net weights/NAME.json`.
-# Each design changes the base. score, rank, choice and fishtest are loss weights:
+# Each design changes the base. score, rank, choice, static and fishtest are loss weights:
 # see src/hce/net.py.
 
 [base]
@@ -9,6 +9,7 @@ fishtest = 1.0
 score = 1.0
 rank = 1.0
 choice = 0.0
+static = 0.0
 batch = 18432           # positions of each kind per step
 steps = 24000
 learning_rate = 0.005
@@ -20,3 +21,9 @@ seed = 1
 p3-max = {}
 # The same, and also the choice that whole calculations lead to.
 p3-max-choice = {choice = 20.0}
+# Trained for Max's own method: the choice made without looking at replies.
+p3-max-static = {static = 20.0, fishtest = 0.25}
+# Three times the training, less weight on fishtest's engine positions.
+p3-max-long = {choice = 20.0, fishtest = 0.25, rank = 0.0, steps = 72000}
+# Not for a human: 16 times the first layer, to see whether size is the limit.
+p3-large = {hidden = [256, 32], choice = 20.0, fishtest = 0.25, rank = 0.0}

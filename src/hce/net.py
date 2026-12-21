@@ -9,6 +9,8 @@ Targets, each switched on by the design's weights:
             much their expected scores differ
     choice  the expected score given away by the choice that a whole 3 x 3
             calculation leads to (hce.data.pack_tree)
+    static  the same for Max's own method: scoring the position right after each
+            candidate, with no look at the replies
 
 Half of every batch is seen with colours swapped, which doubles the data without
 changing the network. The stored positions carry no castling rights, so training
@@ -224,6 +226,10 @@ def train(name: str, design: dict, d: Positions, val: Positions, dev: str, log=p
             after, score, _ = pick(d.candidates, n // 3)
             s, r = rank_losses(model, after, score, scale)
             loss = loss + design["score"] * s + design["rank"] * r
+            if design["static"]:
+                whole = (score != MISSING).all(1)
+                v = candidate_values(model, after[whole], swap=True) * scale
+                loss = loss + design["static"] * choice_losses(v, score[whole].float())[1]
         if design["choice"]:
             leaf, end, score, _, white, _ = pick(d.trees, n // 9)
             s, c = choice_losses(tree_values(model, leaf, end, white, swap=True), score.float())
