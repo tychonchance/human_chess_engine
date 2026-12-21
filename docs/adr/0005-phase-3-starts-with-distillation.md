@@ -14,3 +14,7 @@ The plan began Phase 3 with a faithful copy of Max Deutsch's method, and listed 
 
 - The other axes of 3b and the leaner networks of 3c wait for the result of decision 2.
 - The definitions in the plan's Phase 3 section stand unchanged. Scoring the position right after a candidate is Max's own method; looking at replies is reported separately, as the extension.
+
+## Addendum, 21 December 2026
+
+Decision 2 ruled out Max's size. Tycho then agreed to drop the faithful copy, and asked for the smallest network that improves play while scoring only the position after one move. "Improves" is read as beating the no-calculation control in rated play (ADR 0004); each size is also compared with material counting's 1885 and with Gate 5's target of 300 Elo over intuition alone.

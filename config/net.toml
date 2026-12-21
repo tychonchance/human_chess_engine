@@ -27,3 +27,8 @@ p3-max-static = {static = 20.0, fishtest = 0.25}
 p3-max-long = {choice = 20.0, fishtest = 0.25, rank = 0.0, steps = 72000}
 # Not for a human: 16 times the first layer, to see whether size is the limit.
 p3-large = {hidden = [256, 32], choice = 20.0, fishtest = 0.25, rank = 0.0}
+# Size search for scoring only the position right after one move (Max's own method).
+p3-one-32 = {hidden = [32, 16], static = 20.0, fishtest = 0.25}
+p3-one-64 = {hidden = [64, 32], static = 20.0, fishtest = 0.25}
+p3-one-256 = {hidden = [256, 32], static = 20.0, fishtest = 0.25}
+p3-one-1024 = {hidden = [1024, 32], static = 20.0, fishtest = 0.25}

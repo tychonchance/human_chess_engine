@@ -229,6 +229,8 @@ Phase 3 answers whether Deutsch's idea would have worked with more time, and sup
 
 **Order of work** (agreed on 21 December 2026, [ADR 0005](adr/0005-phase-3-starts-with-distillation.md)): Max's exact network distilled from Stockfish comes first, rated with no time limit and then at 5 hours a game. The faithful copy (3a) follows as a small comparison. The rest of 3b and 3c depends on the result.
 
+**Next steps** (agreed later on 21 December, after [the first results](phase3-results.md)): the faithful copy (3a) is dropped, because Max's method gained nothing even with a much better teacher. Then, in order: find the smallest network that beats the control while scoring only the position after one move; test Max's conjecture with 2200 and 2600 players; try up to three leaner designs that add to material counting. Objective 2 ends if none adds 10 Elo and doubling the training data does not help.
+
 ### Definitions fixed before any run
 
 - **"Worked"** means Carlsen's level. The track ends in success if the hybrid player reaches 2900 on the anchored scale. Otherwise it ends at the approach's limit, once every reasonable architecture consistent with his approach has been tried and training has converged. Club (1800) and master (2200) levels are reported along the way.
@@ -239,7 +241,7 @@ Phase 3 answers whether Deutsch's idea would have worked with more time, and sup
 - **Budgets** from his own estimates: about 60 evaluations per game at his level and about 30 for a more experienced player, at 36 and at 10 minutes per evaluation.
 - **Intuition levels:** 1500 (this plan's player), 2200 and 2600 (his conjecture), and 1100, close to his own starting rating, for the faithful reproduction.
 
-### 3a — Faithful reproduction
+### 3a — Faithful reproduction (dropped on 21 December 2026)
 
 1. Architecture exactly as published: 773 one-hot inputs → 16 → 16 → 1, 12,640 weights. His activation is not stated, so ReLU is the default and sigmoid a variant.
 2. Both of his data recipes: about 2,600 Carlsen games with good/bad labels from a 0.3-pawn drop, and positions labelled by aggregate win/loss. Also his demo size: 1,500 games, about 50,000 positions.
@@ -313,6 +315,18 @@ Phase 5 cuts human effort on the lead architecture without losing strength (brie
 | Trigger tuning | Critical moves per game | Calculate only where the trigger says intuition is unsure |
 | Memorisation-friendly layout | Learning hours | Shared values, delta tables, regular patterns |
 | Error robustness | Errors | Coarser values, cheap checksums, redundant totals |
+
+**Critical-position algorithm** (proposed by Tycho, 21 December 2026). Top players have said that being told two or three times a game "this position is critical" would be a big advantage. This is a separate algorithm that can be run by hand on any position and predicts whether it is critical, which means either:
+
+- the right move creates a big advantage, or
+- only one move avoids becoming worse.
+
+It differs from the triggers used so far, which ask whether the player feels unsure. The steps:
+
+1. Label positions with Stockfish: critical when the best move beats the second best by a set margin in expected score, counting all legal moves. Choose the margin so that an average game has two or three such positions for the player.
+2. Measure the ceiling first: how much Elo does a perfect warning add at 1500, 2200 and 2600, when the player then thinks longer, or calculates only there? Phase 0's oracle trigger, which judged 20–26% of moves, kept most of the every-move ceiling.
+3. Fit small rules and networks to the label, and report how many critical positions each finds, how many warnings are false, and its cost by hand on every move.
+4. Test the best one in play against the player's own sense and the written rule, at equal hours.
 
 **Acceptance criteria**
 
