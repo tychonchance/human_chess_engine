@@ -1,11 +1,12 @@
-# Handoff: Phase 2 measured, waiting for review
+# Handoff: Phase 3 measured, verdict waiting for review
 
-State on 14 December 2026, branch `phase2/linear`.
+State on 22 December 2026, branch `phase3/net`.
 
-- **Phase 2** is built and measured: [phase2-results.md](phase2-results.md). The rich linear evaluator fails its main criterion. Counting material over longer lines does better in the same time.
-- **Phase 3 has not started.** It needs Tycho's go-ahead.
-- **Decided on 14 December:** designs must beat the no-calculation control, and are compared at 5 hours a game ([ADR 0004](adr/0004-how-designs-are-compared.md)).
-- No pull request is open.
+- **Phase 2** is merged: [phase2-results.md](phase2-results.md).
+- **Phase 3 (Objective 2)** is measured: [phase3-results.md](phase3-results.md). The stopping rule is met. The [draft verdict](objective2-verdict.md) waits for Tycho.
+- **Phase 4 has not started.** It needs Tycho's go-ahead.
+- **Planned for later:** the critical-position algorithm ([PLAN.md](PLAN.md), Phase 5).
+- No pull request is open for `phase3/net`.
 
 ## Where things are
 
@@ -33,4 +34,4 @@ State on 14 December 2026, branch `phase2/linear`.
 .venv/bin/python -m hce.study material --pattern 3x3x2 --positions 20000 --settings '{"captures": "settle"}'
 ```
 
-`python -m hce.serving JOBS.json` plays a jobs file on the Mac. `python -m hce.cloud play JOBS.json USD` deploys the committed code and plays it on Modal with a spending cap. Runs estimated above $10 need Tycho's agreement first, and spending stops at $35 in any month.
+`python -m hce.serving JOBS.json` plays a jobs file on the Mac. `python -m hce.cloud play JOBS.json USD` deploys the committed code and plays it on Modal with a spending cap. Runs estimated above $10 need Tycho's agreement first, and spending stops at Tycho's $42.50 monthly limit.

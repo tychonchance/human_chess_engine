@@ -1,4 +1,4 @@
-# Phase 3 results so far
+# Phase 3 results
 
 Measured on 21 and 22 December 2026, branch `phase3/net`. Order of work: [ADR 0005](adr/0005-phase-3-starts-with-distillation.md). Ratings are on the scale of ADR 0003, with 95% margins.
 
@@ -28,7 +28,9 @@ Held-out choices after looking at three replies, points lost per 100 choices (co
 | Max's size, three times the training | 3.35 |
 | 256 and 32 units instead of 16 and 16 | 3.24 |
 
-More training or size helps a little. Not yet tested: doubling the data, which the plan's stopping rule asks for.
+More training or size helps a little.
+
+**Doubling the data** (Max's size, trained on half of it, then all of it) moves held-out loss by about 0.5%: 0.6632 to 0.6600 on fishtest positions and 0.5840 to 0.5812 on candidates. That is under the 1% in the plan's stopping rule. One seed each.
 
 ## Max's conjecture: a stronger player using his method
 
@@ -56,9 +58,34 @@ Points lost per 100 choices on 5,000 held-out positions, with the best order rul
 | 16 | 3.93 | -0.21 ± 0.22 | 1.4 |
 | 64 | 3.67 | 0.04 ± 0.20 | 8.5 |
 | 256 | 3.74 | -0.02 ± 0.21 | 28 |
+| 1,024 (2,000 positions, control 3.67) | 3.86 | -0.19 ± 0.41 | 83 |
 | Stockfish's own network, no search | 2.58 | 1.14 ± 0.26 | not possible |
 
-None of the three beats the control. A run with 1,024 units is not finished. The Stockfish row gives positions in check a one-move search, because it has no static score for them.
+None of the four beats the control, so the smallest size that does, if any, is above 1,024 units with this training. The Stockfish row gives positions in check a one-move search, because it has no static score for them.
+
+## Leaner designs: material plus a small network
+
+Each network learns only what material misses. Points lost per 100 choices on 6,000 held-out positions (control 3.67), over 3 × 3 × 2 lines, with the best order rule.
+
+| Design | Lost | Minutes per calculation |
+| --- | --- | --- |
+| Material alone | 2.89 | 11.1 |
+| Plus 4 and 4 units, scored once per candidate | 2.90 | 24.8 |
+| Plus 16 and 16 units, scored once per candidate | 3.03 | 73.9 |
+| Plus 2 and 2 units at the end of every line | 2.82 | 35.4 |
+| Phase 2's linear add-on, for comparison | 2.65 | 24.7 |
+
+The networks add less than Phase 2's hand-chosen features did in the same role.
+
+Matches against material over 3 × 3 × 2 × 2 (17.2 minutes, quicker than any of them), testing for a gain of 10 points:
+
+| Design | Score | Pairs | Decision |
+| --- | --- | --- | --- |
+| Plus 4 and 4 units, once per candidate | 45.2% | 360 | No gain |
+| Plus 16 and 16 units, once per candidate | 46.9% | 564 | No gain |
+| Plus 2 and 2 units at every line's end | 44.2% | 300 | No gain |
+
+With the doubling check, this meets the plan's stopping rule: see the [draft verdict](objective2-verdict.md). `python -m hce.cloud play config/jobs/p3-lean.json 4` regenerates the matches (about $1.80).
 
 ## Limits
 

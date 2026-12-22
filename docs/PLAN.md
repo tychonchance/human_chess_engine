@@ -163,7 +163,7 @@ Phase 1 delivers the machinery every later phase uses (brief step 1). Python is 
 | Mental load | Measured, not capped. |
 | Human mistakes | A switch injects arithmetic slips at a chosen rate, off by default. |
 | Data | Start with 1 million Lichess positions: 60% near 1500, 20% near 2200, 20% near 2600. Add more only if held-out results still improve with data. Keep 10 million fishtest positions. |
-| Compute | Large jobs may run on Modal, with their cost reported. Runs estimated at $10 or less start without asking; spending stops at $35 in any month. |
+| Compute | Large jobs may run on Modal, with their cost reported. Runs estimated at $10 or less start without asking; spending stops at the $42.50 monthly limit. |
 
 **Work**
 
