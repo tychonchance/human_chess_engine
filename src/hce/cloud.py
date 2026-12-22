@@ -80,6 +80,7 @@ def build(torch_flag: str) -> modal.Image:
         .add_local_dir(REPO / "agpl", f"{HOME}/agpl", ignore=["**/__pycache__"])
         .add_local_file(REPO / "config/costs.toml", f"{HOME}/config/costs.toml")
         .add_local_file(REPO / "config/calc.toml", f"{HOME}/config/calc.toml")
+        .add_local_file(REPO / "config/train.toml", f"{HOME}/config/train.toml")  # wdl_scale, for hce.hybrid
         .add_local_file(REPO / "config/data.toml", f"{HOME}/config/data.toml")
         .add_local_file(REPO / "config/anchors.toml", f"{HOME}/config/anchors.toml")
         .add_local_dir(REPO / "weights", f"{HOME}/weights")
