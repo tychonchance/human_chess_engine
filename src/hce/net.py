@@ -76,6 +76,9 @@ class Net(torch.nn.Module):
         self.b2 = torch.nn.Parameter(torch.zeros(h2))
         self.w3 = torch.nn.Parameter(torch.randn(h2) * (1 / h2) ** 0.5)
         self.b3 = torch.nn.Parameter(torch.zeros(()))
+        # What the 2nd and 3rd candidates must beat the first by, in pawns. Learned with
+        # `deep` and `choice`; without it, tiny scores break material's many ties badly.
+        self.order = torch.nn.Parameter(torch.tensor([0.3, 0.6]))
 
     def forward(self, rows: torch.Tensor, swap: torch.Tensor | None = None, alone=False) -> torch.Tensor:
         """`rows` are packed positions [n, 33]; where `swap` is set the position is seen
@@ -161,6 +164,11 @@ def rank_losses(model, after, score, scale):
     return (bce * valid).sum() / valid.sum(), rank / weight
 
 
+def handicap(model, v):
+    """Candidate values in centipawns, after the first candidate's head start."""
+    return v - 100 * torch.cat([model.order.new_zeros(1), model.order])
+
+
 def deep_values(model, leaf, end, white, material, limit, swap=False):
     """Material over 3 x 3 x 2 plus the network's score after the likeliest reply."""
     flat = leaf[:, :, 0].reshape(-1, 33)
@@ -208,11 +216,12 @@ def evaluate(model, d: Positions, batch: int = 50_000, limit: float = 0.0) -> di
     leaf, end, score, policy, white, rating, deep = d.trees
     v = over([leaf, end, white], lambda *a: tree_values(model, *a))
     choices(v, score.cpu(), policy.cpu(), "replies", rating.cpu() == 1500)
+    choices(v - 100 * F.pad(model.order.cpu(), (1, 0)), score.cpu(), policy.cpu(), "replies with order", rating.cpu() == 1500)
     if limit:
         ok = (rating == 1500) & (deep != MISSING).all(1)
         parts = [t[ok] for t in (leaf, end, white, deep)]
         choices(parts[3].cpu().float(), score[ok].cpu(), policy[ok].cpu(), "deep material", slice(None))
-        choices(over(parts, lambda *a: deep_values(model, *a, limit)), score[ok].cpu(), policy[ok].cpu(), "deep", slice(None))
+        choices(over(parts, lambda *a: handicap(model, deep_values(model, *a, limit))), score[ok].cpu(), policy[ok].cpu(), "deep", slice(None))
     return {k: round(x, 4) for k, x in out.items()}
 
 
@@ -244,6 +253,11 @@ def from_evaluator(ev: SmallNet, material=False) -> Net:
     return m
 
 
+def with_order(m: Net, order: list[int]) -> Net:
+    m.order.data = torch.tensor(order) / 100
+    return m
+
+
 def train(name: str, design: dict, d: Positions, val: Positions, dev: str, log=print) -> tuple[SmallNet, dict]:
     torch.manual_seed(design["seed"])
     model, scale, t0 = Net(design["hidden"], design["material"]).to(dev), train_cfg()["wdl_scale"], time.time()
@@ -272,12 +286,12 @@ def train(name: str, design: dict, d: Positions, val: Positions, dev: str, log=p
             loss = loss + design["moves"] * (s + r)
         if design["choice"]:
             leaf, end, score, _, white, _, _ = pick(d.trees, n // 9)
-            s, c = choice_losses(tree_values(model, leaf, end, white, swap=True), score.float())
+            s, c = choice_losses(handicap(model, tree_values(model, leaf, end, white, swap=True)), score.float())
             loss = loss + design["score"] * s + design["choice"] * c
         if design["deep"]:
             leaf, end, score, _, white, _, material = pick(deep, n // 3)
             v = deep_values(model, leaf, end, white, material, design["limit"], swap=True)
-            loss = loss + design["deep"] * choice_losses(v, score.float(), scale=train_cfg()["deep_scale"])[1]
+            loss = loss + design["deep"] * choice_losses(handicap(model, v), score.float(), scale=train_cfg()["deep_scale"])[1]
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -285,9 +299,10 @@ def train(name: str, design: dict, d: Positions, val: Positions, dev: str, log=p
         if step % (design["steps"] // 8) == 0:
             log(f"{name} step {step}, {time.time() - t0:.0f} s: {evaluate(model, val, limit=design['limit'])}")
     ev = to_evaluator(model, name, design["digits"], design["limit"])
+    order = [round(100 * x) for x in model.order.tolist()]
     ev.nominal = nominal_leaf(ev, SimpleNamespace(a={"after": val.candidates[0][:300].cpu().numpy()}))
     report = {"float": evaluate(model, val, limit=design["limit"]),
-              "integer": evaluate(from_evaluator(ev, design["material"]).to(dev), val, limit=design["limit"]), "seconds": round(time.time() - t0)}
+              "integer": evaluate(with_order(from_evaluator(ev, design["material"]), order).to(dev), val, limit=design["limit"]), "order": order, "seconds": round(time.time() - t0)}
     log(f"{name} whole numbers: {report['integer']}")
     return ev, report
 

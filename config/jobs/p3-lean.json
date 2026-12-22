@@ -1,0 +1,112 @@
+[
+ {
+  "type": "sprt",
+  "run": "p3-lean",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "strategy": "even",
+   "budget_hours": 5000,
+   "patterns": "3x3x2",
+   "evaluator": "material",
+   "positional": "weights/p3-lean-once-4.json",
+   "order": "10/150"
+  },
+  "b": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "order": "20/110",
+   "strategy": "even",
+   "budget_hours": 200,
+   "patterns": "3x3x2x2"
+  },
+  "elo0": 0,
+  "elo1": 10,
+  "max_pairs": 1500,
+  "chunks": 12
+ },
+ {
+  "type": "sprt",
+  "run": "p3-lean",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "strategy": "even",
+   "budget_hours": 5000,
+   "patterns": "3x3x2",
+   "evaluator": "material",
+   "positional": "weights/p3-lean-once-16.json",
+   "order": "80/200"
+  },
+  "b": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "order": "20/110",
+   "strategy": "even",
+   "budget_hours": 200,
+   "patterns": "3x3x2x2"
+  },
+  "elo0": 0,
+  "elo1": 10,
+  "max_pairs": 1500,
+  "chunks": 12
+ },
+ {
+  "type": "sprt",
+  "run": "p3-lean",
+  "a": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "strategy": "even",
+   "budget_hours": 5000,
+   "patterns": "3x3x2",
+   "evaluator": "weights/p3-lean-leaf-2.json",
+   "order": "110/200"
+  },
+  "b": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.63,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "order": "20/110",
+   "strategy": "even",
+   "budget_hours": 200,
+   "patterns": "3x3x2x2"
+  },
+  "elo0": 0,
+  "elo1": 10,
+  "max_pairs": 1500,
+  "chunks": 12
+ }
+]
