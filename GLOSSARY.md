@@ -33,6 +33,10 @@ _Avoid_: hard move, key move
 The rule or sense that decides whether a move is a **Critical move**.
 _Avoid_: detector, classifier
 
+**Critical position**:
+A position where the best legal move beats the second best by a set margin in expected score, whoever is playing. Unlike a **Critical move**, it doesn't depend on what the player does or feels.
+_Avoid_: critical moment
+
 **Max Calculation**:
 The hand-executed procedure that compares the **Candidates** on a **Critical move**, by building a small tree and scoring its leaves with the **Evaluator**.
 _Avoid_: search, Max Calc

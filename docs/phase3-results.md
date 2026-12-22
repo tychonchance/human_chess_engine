@@ -61,7 +61,7 @@ Points lost per 100 choices on 5,000 held-out positions, with the best order rul
 | 1,024 (2,000 positions, control 3.67) | 3.86 | -0.19 ± 0.41 | 83 |
 | Stockfish's own network, no search | 2.58 | 1.14 ± 0.26 | not possible |
 
-None of the four beats the control, so the smallest size that does, if any, is above 1,024 units with this training. The Stockfish row gives positions in check a one-move search, because it has no static score for them.
+**Corrected on 22 December:** these samples were too small to show a modest gain. On all 19,090 positions the gain is -0.09 ± 0.06 at 16 units, -0.01 ± 0.08 at 64, **0.11 ± 0.09 at 256** and 0.07 ± 0.11 at 1,024 (`python -m hce.one_move`). So 256 units may pass by a small margin. It needs a match: see the [criticisms](objective2-criticisms.md). The Stockfish row gives positions in check a one-move search, because it has no static score for them.
 
 ## Leaner designs: material plus a small network
 

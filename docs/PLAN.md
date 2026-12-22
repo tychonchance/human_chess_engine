@@ -285,6 +285,8 @@ The brief asks not to assume handcrafted features are optimal. Candidates, each 
 
 ## Phase 4 — Head-to-head comparison
 
+**On hold since 22 December 2026** ([ADR 0006](adr/0006-critical-positions-before-phase-4.md)): no evaluator beat counting material, so there is little to compare. The critical-position algorithm (under Phase 5) comes first.
+
 Phase 4 puts every surviving evaluator through the same hybrid player, opening book and budgets, and picks the lead architecture by its place on the frontier (brief step 4).
 
 **Work**
@@ -316,7 +318,7 @@ Phase 5 cuts human effort on the lead architecture without losing strength (brie
 | Memorisation-friendly layout | Learning hours | Shared values, delta tables, regular patterns |
 | Error robustness | Errors | Coarser values, cheap checksums, redundant totals |
 
-**Critical-position algorithm** (proposed by Tycho, 21 December 2026). Top players have said that being told two or three times a game "this position is critical" would be a big advantage. This is a separate algorithm that can be run by hand on any position and predicts whether it is critical, which means either:
+**Critical-position algorithm** (proposed by Tycho, 21 December 2026; brought forward on 22 December, [ADR 0006](adr/0006-critical-positions-before-phase-4.md)). Top players have said that being told two or three times a game "this position is critical" would be a big advantage. This is a separate algorithm that can be run by hand on any position and predicts whether it is critical, which means either:
 
 - the right move creates a big advantage, or
 - only one move avoids becoming worse.

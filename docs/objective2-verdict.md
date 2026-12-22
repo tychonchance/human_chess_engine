@@ -2,7 +2,9 @@
 
 Draft for Tycho's review, 22 December 2026. Evidence: [phase3-results.md](phase3-results.md). Ratings are on our measured scale, from simulated players, with 95% margins.
 
-**No. In simulation the approach is capped far below Carlsen's level (2900) at any amount of calculation we tested.** Scoring the position after each candidate, as he proposed, adds nothing to playing the first move that comes to mind.
+**No. In simulation the approach is capped far below Carlsen's level (2900) at any amount of calculation we tested.** Scoring the position after each candidate, as he proposed, adds nothing we can measure to playing the first move that comes to mind.
+
+Tycho accepted this on condition that its [likely criticisms](objective2-criticisms.md) are answered. Four of them need more experiments, and could change the wording below.
 
 ## What was reached
 
@@ -26,7 +28,7 @@ Draft for Tycho's review, 22 December 2026. Evidence: [phase3-results.md](phase3
 ## Why
 
 - **Not the teacher or the amount of data.** Stockfish scored about 10 million positions, against his 50,000. Doubling the data improved held-out loss by about 0.5%.
-- **Not only the size.** Networks up to 1,024 first-layer units did not beat the control when scoring only the position after one move.
+- **Mostly not the size.** Scoring only the position after one move, networks up to 1,024 first-layer units were at best slightly better than the control: 0.11 ± 0.09 points per 100 choices at 256 units, perhaps 12 Elo. This is not yet tested in matches.
 - **Mainly the missing lookahead.** One move ahead, the danger is usually in the reply, and a network of this size does not see it. Stockfish's own far larger network does choose better this way, so the limit is one of size a person could manage, not of principle.
 - **Time.** His second layer makes one three-way choice take 88 minutes.
 
