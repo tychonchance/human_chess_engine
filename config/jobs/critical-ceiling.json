@@ -1,0 +1,164 @@
+[
+ {
+  "type": "rate",
+  "run": "critical-ceiling",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "critical",
+   "threshold": 0.22,
+   "decider": "first"
+  },
+  "guess": 1550,
+  "target": 28,
+  "max_games": 600,
+  "chunks": 4
+ },
+ {
+  "type": "rate",
+  "run": "critical-ceiling",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "critical",
+   "threshold": 0.22,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "order": "20/110",
+   "strategy": "even",
+   "budget_hours": 200,
+   "patterns": "3x3x2x2"
+  },
+  "guess": 1560,
+  "target": 28,
+  "max_games": 600,
+  "chunks": 4
+ },
+ {
+  "type": "rate",
+  "run": "critical-ceiling",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "critical",
+   "threshold": 0.22,
+   "decider": "judge"
+  },
+  "guess": 1660,
+  "target": 28,
+  "max_games": 600,
+  "chunks": 4
+ },
+ {
+  "type": "rate",
+  "run": "critical-ceiling",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "surprise",
+   "threshold": 0.058,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "order": "20/110",
+   "strategy": "even",
+   "budget_hours": 200,
+   "patterns": "3x3x2x2"
+  },
+  "guess": 1600,
+  "target": 28,
+  "max_games": 600,
+  "chunks": 4
+ },
+ {
+  "type": "rate",
+  "run": "critical-ceiling",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "surprise",
+   "threshold": 0.058,
+   "decider": "judge"
+  },
+  "guess": 1770,
+  "target": 28,
+  "max_games": 600,
+  "chunks": 4
+ },
+ {
+  "type": "rate",
+  "run": "critical-ceiling",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.247,
+   "decider": "calc",
+   "captures": "settle",
+   "evaluator": "material",
+   "order": "20/110",
+   "strategy": "even",
+   "budget_hours": 200,
+   "patterns": "3x3x2x2"
+  },
+  "guess": 1480,
+  "target": 28,
+  "max_games": 600,
+  "chunks": 4
+ },
+ {
+  "type": "rate",
+  "run": "critical-ceiling",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0.247,
+   "decider": "judge"
+  },
+  "guess": 1550,
+  "target": 28,
+  "max_games": 600,
+  "chunks": 4
+ },
+ {
+  "type": "rate",
+  "run": "critical-ceiling",
+  "player": {
+   "kind": "hybrid",
+   "elo": 2600,
+   "k": 3,
+   "trigger": "critical",
+   "threshold": 0.229,
+   "decider": "judge"
+  },
+  "guess": 2050,
+  "target": 28,
+  "max_games": 600,
+  "chunks": 4
+ },
+ {
+  "type": "rate",
+  "run": "critical-ceiling",
+  "player": {
+   "kind": "hybrid",
+   "elo": 2600,
+   "k": 3,
+   "trigger": "surprise",
+   "threshold": 0.04,
+   "decider": "judge"
+  },
+  "guess": 2200,
+  "target": 28,
+  "max_games": 600,
+  "chunks": 4
+ }
+]

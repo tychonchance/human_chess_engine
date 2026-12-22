@@ -26,10 +26,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
 import time
+import tomllib
 from typing import NamedTuple
 
 import chess
@@ -43,6 +45,9 @@ from .evaluators import make_evaluator
 from .serving import SharedMaia
 from .timing import calc_cfg, choose_pattern, difficulty, make_strategy
 from .triggers import Context, make_trigger
+
+WARNING_NODES = 60_000  # as in hce.critical
+WDL_SCALE = tomllib.loads((ROOT / "config/train.toml").read_text())["wdl_scale"]
 
 OPTIONS = {  # name: (type, default)
     "elo": ("spin", 1500), "k": ("spin", 3), "trigger": ("string", "every"),
@@ -132,6 +137,7 @@ class Hybrid:
         self.maia = None
         self.shared = False  # intuition from the batched server (hce.serving)
         self.judge = None
+        self.warner = None  # finds critical positions, for the perfect warning
         self.board = chess.Board()
         self.position_line = "position startpos"
         self.calc = None
@@ -141,12 +147,17 @@ class Hybrid:
     def ensure_started(self) -> None:
         if self.maia is None:
             shared, elo = os.environ.get("HCE_MAIA_SOCKET"), int(self.opts["elo"])
-            self.shared = bool(shared) and self.opts["decider"] in ("calc", "first") and self.opts["trigger"] in ("every", "policy", "rule")
+            warned = self.opts["trigger"] in ("critical", "surprise")
+            self.shared = bool(shared) and (warned or self.opts["trigger"] == "policy" or (
+                self.opts["decider"] in ("calc", "first") and self.opts["trigger"] in ("every", "rule")))
             self.maia = SharedMaia(shared, elo, self.seed) if self.shared else MaiaClient(elo, self.seed)
         if self.opts["decider"] == "calc" and self.calc is None:
             self.new_game()
         needs_judge = self.opts["decider"] == "judge" or self.opts["trigger"] == "oracle" \
             or self.opts["record_labels"] == "true"
+        if self.warner is None and self.opts["trigger"] in ("critical", "surprise"):
+            self.warner = chess.engine.SimpleEngine.popen_uci(str(path("stockfish")))
+            self.warner.configure({"Threads": 1, "Hash": 16})
         if self.judge is None and needs_judge:
             self.judge = chess.engine.SimpleEngine.popen_uci(str(path("stockfish")))
             self.judge.configure({"Threads": 1, "Hash": 64})
@@ -228,6 +239,15 @@ class Hybrid:
         # Phase 0 used the sf12 model, so the oracle trigger's threshold refers to it.
         return {m: s.wdl(model="sf12", ply=self.board.ply()).expectation() for s, m in scored}
 
+    def lead(self) -> float:
+        """How far the best legal move is ahead of the second best, in expected score.
+        Labelled as in hce.critical; a forced move is never critical."""
+        if self.board.legal_moves.count() < 2:
+            return 0.0
+        infos = self.warner.analyse(self.board, chess.engine.Limit(nodes=WARNING_NODES), multipv=2, game=object())
+        a, b = (max(-3000, min(3000, i["score"].pov(self.board.turn).score(mate_score=100_000))) for i in infos)
+        return 1 / (1 + math.exp(-a / WDL_SCALE)) - 1 / (1 + math.exp(-b / WDL_SCALE))
+
     def choose(self) -> chess.Move:
         t0 = time.time()
         sampled_uci, cands = self.intuition()
@@ -241,7 +261,7 @@ class Hybrid:
             n_forcing = len(extra)
             pool += extra
         trigger = make_trigger(self.opts["trigger"], float(self.opts["threshold"]))
-        ctx = Context(self.board, cands, k, pool, sampled, self.judge_scores)
+        ctx = Context(self.board, cands, k, pool, sampled, self.judge_scores, self.lead)
         decision = trigger.decide(ctx)
         critical, scores = decision.critical, decision.scores or None
         if self.opts["record_labels"] == "true" and scores is None:
@@ -320,8 +340,9 @@ class Hybrid:
                 break
         if self.maia:
             self.maia.close()
-        if self.judge:
-            self.judge.quit()
+        for engine in (self.judge, self.warner):
+            if engine:
+                engine.quit()
 
 
 def main() -> None:

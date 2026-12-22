@@ -11,6 +11,10 @@ hybrid player's `trigger` and `threshold` UCI options.
     rule       the manual's board rule, charged every move at the configured cap
     policy     the human's own sense: the top move's probability is below
                `threshold`; free (Gate 0 calibration: 0.63)
+    critical   a perfect warning: the best legal move beats the second best by
+               `threshold` in expected score, whoever is playing; ceiling studies only
+    surprise   the same, weighted by how unsure the player is of the likeliest
+               move, so that obvious recaptures don't count; ceiling studies only
     maiavalue  the value head spreads the top-k by more than `threshold`; free
 
 To add a trigger, subclass Trigger and register it in TRIGGERS. A trained
@@ -39,6 +43,7 @@ class Context:
     pool: list[chess.Move]      # what the judge may choose from
     sampled: chess.Move         # the intuition model's own move
     judge: Callable[[list[chess.Move]], dict[chess.Move, float]]
+    lead: Callable[[], float] = lambda: 0.0  # of the best legal move over the second best
 
 
 @dataclass
@@ -72,6 +77,20 @@ class Oracle(Trigger):
         scores = ctx.judge(list(dict.fromkeys(ctx.pool + [ctx.sampled])))
         best = max(scores[m] for m in ctx.pool if m in scores)
         return Decision(best - scores.get(ctx.sampled, 0.0) > self.threshold, 0.0, scores)
+
+
+class Critical(Trigger):
+    name = "critical"
+
+    def decide(self, ctx):
+        return Decision(ctx.lead() >= self.threshold)
+
+
+class Surprise(Trigger):
+    name = "surprise"
+
+    def decide(self, ctx):
+        return Decision(ctx.lead() * (1 - ctx.candidates[0].policy) >= self.threshold)
 
 
 class Policy(Trigger):
@@ -143,7 +162,7 @@ def rule_trigger(board: chess.Board) -> bool:
     return len(attackers) >= 3
 
 
-TRIGGERS = {t.name: t for t in (Every, Oracle, Policy, MaiaValue, Rule)}
+TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Policy, MaiaValue, Rule)}
 
 
 def make_trigger(name: str, threshold: float = 0.0) -> Trigger:
