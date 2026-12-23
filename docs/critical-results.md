@@ -31,6 +31,8 @@ On 6,000 held-out positions at 1500, a lead of 0.20 occurs about 2.8 times in 40
 
 "Best of three" is Stockfish choosing among the three candidates, so it is a ceiling. One test (critical and not obvious, counting material) stopped at the spending cap, short of its target.
 
+Against the 200 Elo threshold ([ADR 0007](adr/0007-a-200-elo-threshold.md)): the best result, 183 ± 34, doesn't clear it, even with perfect warnings and perfect choices.
+
 ## A player who already plays the favourite when unsure
 
 Running: `config/jobs/critical-favourite.json`.

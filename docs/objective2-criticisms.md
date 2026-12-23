@@ -2,7 +2,9 @@
 
 For Tycho, 22 December 2026, ahead of a paper. It covers the [draft verdict](objective2-verdict.md). "Lost" is expected score given away, in points per 100 choices, on held-out positions where the player feels unsure. `python -m hce.one_move` regenerates the new figures.
 
-As a rough guide, 0.78 points less lost was worth 87 Elo in matches (material over 3 × 3 × 2 lines against the control), so 0.1 points is about 11 Elo. Figures marked "est." use that rate and are not match results.
+As a rough guide, 0.78 points less lost was worth 87 Elo in matches (material over 3 × 3 × 2 lines against the control), so 0.1 points is about 11 Elo. Figures marked "est." start from that rate and are not match results.
+
+**Corrected on 24 December:** that rate is too low for gains over the player's own move. Moving from the player's own move to the favourite cuts the loss by 0.93 and was worth 304 Elo in matches, which is about 33 Elo per 0.1 points. Estimates for gains over the own move are therefore given as a range from both rates.
 
 ## Serious: these need an experiment
 
@@ -14,14 +16,14 @@ This is the strongest criticism, and it is partly right. The control rates 304 a
 
 | Evaluator, one move ahead (1500, 19,090 positions) | Gain over the crowd's favourite | Gain over the player's own move | Est. Elo over own move |
 | --- | --- | --- | --- |
-| Max's size, as rated in matches | -0.03 ± 0.05 | 0.15 ± 0.08 | 16 |
-| Max's size, best training for this use | -0.08 ± 0.07 | 0.20 ± 0.08 | 22 |
-| 64 first-layer units | -0.01 ± 0.08 | 0.28 ± 0.08 | 31 |
-| 256 | 0.11 ± 0.09 | 0.52 ± 0.09 | 58 |
-| 1,024 | 0.07 ± 0.11 | 0.60 ± 0.10 | 66 |
-| Counting material, winning captures played out | 0.05 ± 0.10 | 0.47 ± 0.08 | 51 |
+| Max's size, as rated in matches | -0.03 ± 0.05 | 0.15 ± 0.08 | 16 to 50 |
+| Max's size, best training for this use | -0.08 ± 0.07 | 0.20 ± 0.08 | 22 to 65 |
+| 64 first-layer units | -0.01 ± 0.08 | 0.28 ± 0.08 | 31 to 90 |
+| 256 | 0.11 ± 0.09 | 0.52 ± 0.09 | 58 to 170 |
+| 1,024 | 0.07 ± 0.11 | 0.60 ± 0.10 | 66 to 195 |
+| Counting material, winning captures played out | 0.05 ± 0.10 | 0.47 ± 0.08 | 51 to 150 |
 
-So "adds nothing" is true against the control, but against the player's own move Max's method probably adds a little. The verdict survives: about 20 Elo for 39 hours a game is far from 2900, and counting material does better in minutes. At the 2200 and 2600 settings no network shows a clear gain on either comparison.
+So "adds nothing" is true against the control, but against the player's own move Max's method probably adds a little. The verdict survives: perhaps 20 to 65 Elo for 39 hours a game is far from 2900, and counting material does better in minutes. At the 2200 and 2600 settings no network shows a clear gain on either comparison.
 
 **Proposed experiment A:** rate the player who starts from their own move, with networks of 16, 64 and 256 units and with material. This also gives a fairer answer to the question of the smallest useful network.
 
