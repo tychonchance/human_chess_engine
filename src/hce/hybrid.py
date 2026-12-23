@@ -53,6 +53,7 @@ OPTIONS = {  # name: (type, default)
     "elo": ("spin", 1500), "k": ("spin", 3), "trigger": ("string", "every"),
     "threshold": ("string", "0.05"), "forcing": ("check", "false"),
     "judge_nodes": ("spin", 1_000_000), "record_labels": ("check", "false"),
+    "favourite": ("string", "0"),  # below this chance of the likeliest move, play it unless critical
     "decider": ("string", "judge"), "evaluator": ("string", "material"),
     "positional": ("string", "none"),  # weights that add one score per candidate: see hce.calc
     "plan_share": ("string", "1"),  # of a pattern's planned cost, what dropping lines usually leaves
@@ -270,6 +271,8 @@ class Hybrid:
         if scores and sampled in scores:
             gap = max(scores[m] for m in pool if m in scores) - scores[sampled]
         extra_log = {}
+        # The move when not calculating: the player's own, or the likeliest if unsure.
+        plain = pool[0] if cands[0].policy < float(self.opts["favourite"]) else sampled
         if self.calc is not None and self.opts["decider"] == "calc":
             try:
                 self.calc.charge_seconds(decision.human_seconds)
@@ -278,7 +281,7 @@ class Hybrid:
             if critical and len(pool) > 1:
                 move, extra_log = self.calculate(cands, pool, sampled)
             else:
-                move = sampled
+                move = plain
             extra_log["game_seconds"] = round(self.calc.seconds, 1)
         elif critical and self.opts["decider"] == "first":
             move = pool[0]
@@ -287,7 +290,7 @@ class Hybrid:
                 scores = self.judge_scores(pool)
             move = next(m for m in scores if m in pool)  # best first
         else:
-            move = sampled
+            move = plain
         if self.log:
             self.log.write(json.dumps({
                 "fen": self.board.fen(), "ply": self.board.ply(), "trigger": trigger.name,

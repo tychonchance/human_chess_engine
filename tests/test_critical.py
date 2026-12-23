@@ -32,3 +32,16 @@ def test_an_obvious_move_is_critical_but_not_a_surprise():
         ctx = Context(chess.Board(), [Candidate("e2e4", None, policy)], 3, [], None, None, lambda: 0.4)
         return make_trigger(name, 0.2).decide(ctx).critical
     assert flagged("critical", 0.95) and not flagged("surprise", 0.95) and flagged("surprise", 0.3)
+
+
+def test_an_unsure_player_plays_the_favourite_unless_warned(monkeypatch):
+    def played(lead, favourite):
+        h = Hybrid(1)
+        h.opts |= {"trigger": "surprise", "threshold": "0.05", "decider": "judge", "favourite": favourite}
+        monkeypatch.setattr(h, "intuition", lambda: ("a2a3", [Candidate(m, None, 0.3) for m in ("e2e4", "d2d4", "g1f3")]))
+        monkeypatch.setattr(h, "lead", lambda: lead)
+        monkeypatch.setattr(h, "judge_scores", lambda ms: {chess.Move.from_uci("d2d4"): 0.6, **{m: 0.5 for m in ms if m.uci() != "d2d4"}})
+        return h.choose().uci()
+    assert played(0.0, "0") == "a2a3"
+    assert played(0.0, "0.63") == "e2e4"
+    assert played(0.4, "0.63") == "d2d4"
