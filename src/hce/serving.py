@@ -88,9 +88,10 @@ class SharedMaia:
         self.f.write(f"position fen {b.fen()} moves {' '.join(reversed(moves))}\n"
                      f"go elo {self.elo} seed {self.seed}\n".encode())
         self.f.flush()
-        policy, best = self.f.readline().decode().split()[3:], self.f.readline().decode().split()
+        value, policy, best = (self.f.readline().decode().split() for _ in range(3))
         if not best:
             raise RuntimeError("the Maia-3 server stopped")
+        self.value, policy = float(value[3]), policy[3:]  # expected score for the side to move
         return best[1], [(policy[i], float(policy[i + 1])) for i in range(0, len(policy), 2)]
 
     def close(self) -> None:

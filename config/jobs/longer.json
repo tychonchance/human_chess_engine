@@ -1,0 +1,310 @@
+[
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 929,
+   "trigger": "critical",
+   "threshold": 0.22,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2550,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 929,
+   "trigger": "random",
+   "threshold": 0.0325,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2530,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 1140
+  },
+  "guess": 2540,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "critical",
+   "threshold": 0.22,
+   "decider": "longer",
+   "ahead": 3,
+   "trust": 0.02
+  },
+  "guess": 1550,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "surprise",
+   "threshold": 0.058,
+   "decider": "longer",
+   "ahead": 3,
+   "trust": 0.02
+  },
+  "guess": 1600,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "random",
+   "threshold": 0.0625,
+   "decider": "longer",
+   "ahead": 3,
+   "trust": 0.02
+  },
+  "guess": 1480,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 1791,
+   "trigger": "critical",
+   "threshold": 0.22,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2750,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 1791
+  },
+  "guess": 2700,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 1791,
+   "trigger": "random",
+   "threshold": 0.0325,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2720,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "elo": 2600,
+   "k": 3,
+   "trigger": "critical",
+   "threshold": 0.229,
+   "decider": "longer",
+   "ahead": 3,
+   "trust": 0.02
+  },
+  "guess": 1960,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "elo": 2600,
+   "k": 3,
+   "trigger": "surprise",
+   "threshold": 0.04,
+   "decider": "longer",
+   "ahead": 3,
+   "trust": 0.02
+  },
+  "guess": 2000,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "elo": 2600,
+   "k": 3,
+   "trigger": "random",
+   "threshold": 0.0625,
+   "decider": "longer",
+   "ahead": 3,
+   "trust": 0.02
+  },
+  "guess": 1930,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 929,
+   "trigger": "critical",
+   "threshold": 0.1,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2600,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 1791,
+   "trigger": "critical",
+   "threshold": 0.1,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2800,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "elo": 1500,
+   "k": 3,
+   "trigger": "surprise",
+   "threshold": 0.033,
+   "decider": "longer",
+   "ahead": 3,
+   "trust": 0.02
+  },
+  "guess": 1650,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "elo": 2600,
+   "k": 3,
+   "trigger": "surprise",
+   "threshold": 0.025,
+   "decider": "longer",
+   "ahead": 3,
+   "trust": 0.02
+  },
+  "guess": 2050,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "sf_nodes",
+   "nodes": 1347
+  },
+  "guess": 2600,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 1347,
+   "trigger": "critical",
+   "threshold": 0.22,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2650,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 1347,
+   "trigger": "random",
+   "threshold": 0.0325,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2620,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ }
+]

@@ -13,7 +13,10 @@ top-k candidates (plus forcing moves if enabled):
     calc    Max Calculation (hce.calc) with a memorised evaluator, its time
             divided by a time strategy (hce.timing) and charged to the cost
             ledger. When the game's hours run out, intuition plays on.
-    longer  the same player thinks `longer` times as long
+    longer  the same player thinks longer. Stockfish searches `longer` times as many
+            positions. Maia-3 takes no thinking time, so it looks `ahead` moves ahead
+            with its own knowledge (hce.lookahead) and draws from its odds times
+            exp(V / `trust`): V is what looking ahead says of each candidate
 
 A player above Maia-3's range is full-strength Stockfish limited to `nodes`
 positions a move. Its strength-limited settings (UCI_Elo) can't think longer: they
@@ -33,6 +36,7 @@ import argparse
 import json
 import math
 import os
+import random
 import subprocess
 import sys
 import time
@@ -59,7 +63,7 @@ OPTIONS = {  # name: (type, default)
     "threshold": ("string", "0.05"), "forcing": ("check", "false"),
     "judge_nodes": ("spin", 1_000_000), "record_labels": ("check", "false"),
     "favourite": ("string", "0"),  # below this chance of the likeliest move, play it unless critical
-    "nodes": ("spin", 0), "longer": ("string", "8"),
+    "nodes": ("spin", 0), "longer": ("string", "8"), "ahead": ("spin", 3), "trust": ("string", "0.02"),
     "decider": ("string", "judge"), "evaluator": ("string", "material"),
     "positional": ("string", "none"),  # weights that add one score per candidate: see hce.calc
     "plan_share": ("string", "1"),  # of a pattern's planned cost, what dropping lines usually leaves
@@ -159,8 +163,8 @@ class Hybrid:
         if self.maia is None and self.player is None:
             shared, elo = os.environ.get("HCE_MAIA_SOCKET"), int(self.opts["elo"])
             warned = self.opts["trigger"] in ("critical", "surprise")
-            self.shared = bool(shared) and (warned or self.opts["trigger"] == "policy" or (
-                self.opts["decider"] in ("calc", "first") and self.opts["trigger"] in ("every", "rule")))
+            self.shared = bool(shared) and (warned or self.opts["trigger"] in ("policy", "random") or (
+                self.opts["decider"] in ("calc", "first", "longer") and self.opts["trigger"] in ("every", "rule")))
             self.maia = SharedMaia(shared, elo, self.seed) if self.shared else MaiaClient(elo, self.seed)
         if self.opts["decider"] == "calc" and self.calc is None:
             self.new_game()
@@ -259,6 +263,30 @@ class Hybrid:
         a, b = (max(-3000, min(3000, i["score"].pov(self.board.turn).score(mate_score=100_000))) for i in infos)
         return 1 / (1 + math.exp(-a / WDL_SCALE)) - 1 / (1 + math.exp(-b / WDL_SCALE))
 
+    def looking_ahead(self, board: chess.Board, moves: int) -> float:
+        """Expected score for the side to move, `moves` ahead along the player's three
+        likeliest moves for each side, by the player's own judgement at the end."""
+        if board.is_game_over():
+            return 0.0 if board.is_checkmate() else 0.5
+        policy, value = self.maia.query(board)[1], self.maia.value
+        if not moves:
+            return value
+        return max(1 - self.after(board, chess.Move.from_uci(m), moves - 1) for m, _ in policy[:3])
+
+    def after(self, board: chess.Board, move: chess.Move, moves: int) -> float:
+        board.push(move)
+        value = self.looking_ahead(board, moves)
+        board.pop()
+        return value
+
+    def think_longer(self, cands: list[Candidate]) -> tuple[chess.Move, dict]:
+        """Weighted choice between the candidates after looking ahead: (move, log fields)."""
+        moves, board = [chess.Move.from_uci(c.move) for c in cands], self.board.copy()
+        seen = [1 - self.after(board, m, int(self.opts["ahead"]) - 1) for m in moves]
+        odds = [c.policy * math.exp((v - max(seen)) / float(self.opts["trust"])) for c, v in zip(cands, seen)]
+        draw = random.Random(f"{self.seed} {self.board.fen()}").choices(moves, odds)[0]
+        return draw, {"seen": [round(v, 4) for v in seen], "odds": [round(o / sum(odds), 4) for o in odds]}
+
     def choose_by_search(self) -> chess.Move:
         """A node-limited Stockfish that searches `longer` times as many positions when warned."""
         t0, nodes = time.time(), int(self.opts["nodes"])
@@ -310,6 +338,8 @@ class Hybrid:
             else:
                 move = plain
             extra_log["game_seconds"] = round(self.calc.seconds, 1)
+        elif critical and self.opts["decider"] == "longer":
+            move, extra_log = self.think_longer(cands[:k])
         elif critical and self.opts["decider"] == "first":
             move = pool[0]
         elif critical and len(pool) > 1:

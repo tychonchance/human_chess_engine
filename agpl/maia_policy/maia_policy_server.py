@@ -13,6 +13,7 @@ level and the seed:
 
     position fen <fen> moves <uci> ...
     go elo 1500 seed 7
+    info string value <expected score for the side to move>
     info string policy <move> <probability> ...    (likeliest first, temperature 1)
     bestmove <move>
 
@@ -84,17 +85,19 @@ def evaluate(engine, todo, top):
         elo = torch.tensor([r.elo for r in todo], device=device)
         # Full precision, so that a position's probabilities do not depend on what
         # else is in its batch beyond about one part in ten million.
-        logits = engine.model(tokens, elo, elo)[0].float().cpu()
+        logits, value = (x.float().cpu() for x in engine.model(tokens, elo, elo)[:2])
+        loss_draw_win = torch.softmax(value.double(), dim=-1)
+        value = loss_draw_win[:, 2] + loss_draw_win[:, 1] / 2
         mask = torch.stack([r.mask for r in todo])
         probs = torch.softmax(logits.masked_fill(~mask, float("-inf")).double(), dim=-1)
         best, idx = torch.topk(probs, k=top, dim=-1)
         total = probs.cumsum(-1)
         u = torch.tensor([[r.u] for r in todo], dtype=torch.double)
         drawn = torch.searchsorted(total, u * total[:, -1:], right=True)
-    for r, ps, ids, d in zip(todo, best.tolist(), idx.tolist(), drawn[:, 0].tolist()):
+    for r, ps, ids, d, v in zip(todo, best.tolist(), idx.tolist(), drawn[:, 0].tolist(), value.tolist()):
         def uci(j):
             return mirror_move(engine.idx_to_move[j]) if r.black else engine.idx_to_move[j]
-        r.reply("info string policy " + " ".join(f"{uci(j)} {p:.6f}" for p, j in zip(ps, ids) if p > 0)
+        r.reply(f"info string value {v:.6f}\ninfo string policy " + " ".join(f"{uci(j)} {p:.6f}" for p, j in zip(ps, ids) if p > 0)
                 + f"\nbestmove {uci(d)}\n")
 
 

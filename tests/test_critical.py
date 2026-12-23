@@ -58,3 +58,29 @@ def test_a_stockfish_player_thinks_longer_only_when_warned(monkeypatch):
         monkeypatch.setattr(h, "lead", lambda: lead)
         h.choose()
     assert asked == [900, 7200]
+
+
+def test_a_maia_player_looks_ahead_with_its_own_judgement():
+    # White's favourite, Qxf7+, loses the queen; its own judgement one move later says so.
+    from types import SimpleNamespace
+    from hce.hybrid import Hybrid
+
+    class Maia:
+        def query(self, board):
+            self.value = 0.9 if board.turn == chess.BLACK and not board.queens & board.occupied_co[chess.WHITE] else 0.5
+            if board.is_check():
+                self.value = 0.4  # before the capture is seen, the check looks good for White
+                return None, [("e8f7", 1.0)]
+            if not board.queens & board.occupied_co[chess.WHITE]:
+                self.value = 0.05
+            return None, [(m.uci(), 0.1) for m in list(board.legal_moves)[:3]]
+    h = Hybrid(1)
+    h.board = chess.Board("4k3/5p2/8/7Q/8/8/P7/4K3 w - - 0 1")
+    h.maia, h.shared, h.log = Maia(), True, None
+    cands = [Candidate("h5f7", None, 0.7), Candidate("h5d1", None, 0.3)]
+    h.opts |= {"ahead": "1", "trust": "0.01"}
+    assert h.think_longer(cands)[0] == chess.Move.from_uci("h5f7")
+    h.opts["ahead"] = "2"
+    assert h.think_longer(cands)[0] == chess.Move.from_uci("h5d1")
+    h.opts["trust"] = "inf"
+    assert h.think_longer(cands)[1]["odds"] == [0.7, 0.3]

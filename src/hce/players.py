@@ -60,6 +60,11 @@ def hybrid(**params) -> dict:
     return {"kind": "hybrid", **params}
 
 
+def ponderer(elo: int, trigger: str, threshold: float, trust: float, ahead: int = 3) -> dict:
+    """Maia-3, looking `ahead` moves ahead on the moves the trigger picks."""
+    return hybrid(elo=elo, k=3, trigger=trigger, threshold=threshold, decider="longer", ahead=ahead, trust=trust)
+
+
 def thinker(nodes: int, trigger: str, threshold: float, longer: float) -> dict:
     """Stockfish at `nodes` a move, and `longer` times that on the moves the trigger picks."""
     return hybrid(nodes=nodes, trigger=trigger, threshold=threshold, decider="longer", longer=longer)
