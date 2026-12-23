@@ -157,10 +157,10 @@ class Hybrid:
         needs_judge = self.opts["decider"] == "judge" or self.opts["trigger"] == "oracle" \
             or self.opts["record_labels"] == "true"
         if self.warner is None and self.opts["trigger"] in ("critical", "surprise"):
-            self.warner = chess.engine.SimpleEngine.popen_uci(str(path("stockfish")))
+            self.warner = chess.engine.SimpleEngine.popen_uci(str(path("stockfish")), timeout=120)
             self.warner.configure({"Threads": 1, "Hash": 16})
         if self.judge is None and needs_judge:
-            self.judge = chess.engine.SimpleEngine.popen_uci(str(path("stockfish")))
+            self.judge = chess.engine.SimpleEngine.popen_uci(str(path("stockfish")), timeout=120)
             self.judge.configure({"Threads": 1, "Hash": 64})
 
     def new_game(self) -> None:

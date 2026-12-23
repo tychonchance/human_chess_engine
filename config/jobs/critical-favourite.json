@@ -14,7 +14,7 @@
   "guess": 1880,
   "target": 20,
   "max_games": 1200,
-  "chunks": 4
+  "chunks": 1
  },
  {
   "type": "rate",
@@ -37,7 +37,7 @@
   "guess": 1800,
   "target": 20,
   "max_games": 1200,
-  "chunks": 4
+  "chunks": 1
  },
  {
   "type": "rate",
@@ -54,6 +54,6 @@
   "guess": 2200,
   "target": 20,
   "max_games": 1200,
-  "chunks": 4
+  "chunks": 1
  }
 ]
