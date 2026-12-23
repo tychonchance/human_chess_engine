@@ -53,7 +53,7 @@ Objective 2 has to separate two kinds of weakness in this design:
 
 ## Unit of account: Elo added per hour of calculation
 
-**Worth learning:** an algorithm is recommended to a player only if it adds at least 200 Elo ([ADR 0007](adr/0007-a-200-elo-threshold.md), proposed by Tycho; the baseline is still to be confirmed).
+**Worth learning:** an algorithm is recommended to a player only if it adds at least 200 Elo ([ADR 0007](adr/0007-a-200-elo-threshold.md), measured against the same player unaided, and not counting what players already do).
 
 Every design is judged by how much it lifts the simulated 1500 player, against the human time it costs per game. This turns the brief's guiding principle into something a match can test.
 

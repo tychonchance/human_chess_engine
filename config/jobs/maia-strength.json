@@ -1,0 +1,35 @@
+[
+ {
+  "type": "rate",
+  "run": "maia-strength",
+  "player": {
+   "kind": "hybrid",
+   "elo": 3000,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0,
+   "decider": "first"
+  },
+  "guess": 1910,
+  "target": 28,
+  "max_games": 600,
+  "chunks": 2
+ },
+ {
+  "type": "rate",
+  "run": "maia-strength",
+  "player": {
+   "kind": "hybrid",
+   "elo": 2600,
+   "k": 3,
+   "trigger": "policy",
+   "threshold": 0,
+   "decider": "first",
+   "favourite": 1
+  },
+  "guess": 2200,
+  "target": 28,
+  "max_games": 600,
+  "chunks": 2
+ }
+]
