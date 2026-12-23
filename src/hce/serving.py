@@ -19,7 +19,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import chess
@@ -127,6 +127,10 @@ def run_job(job: dict, play) -> dict:
 
 
 if __name__ == "__main__":
-    with maia_server(engines_cfg()["maia3"].get("shared_device", "mps" if sys.platform == "darwin" else "cpu")):
-        for j in json.loads(Path(sys.argv[1]).read_text()):
+    jobs = json.loads(Path(sys.argv[1]).read_text())
+    needs_maia = any(isinstance(p, dict) and p.get("kind") == "hybrid" and not p.get("nodes")
+                     for j in jobs for p in j.values())
+    with maia_server(engines_cfg()["maia3"].get("shared_device", "mps" if sys.platform == "darwin" else "cpu")) \
+            if needs_maia else nullcontext():
+        for j in jobs:
             print(json.dumps(run_job(j, play_tasks)), flush=True)

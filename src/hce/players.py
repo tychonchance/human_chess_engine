@@ -60,6 +60,11 @@ def hybrid(**params) -> dict:
     return {"kind": "hybrid", **params}
 
 
+def thinker(nodes: int, trigger: str, threshold: float, longer: float) -> dict:
+    """Stockfish at `nodes` a move, and `longer` times that on the moves the trigger picks."""
+    return hybrid(nodes=nodes, trigger=trigger, threshold=threshold, decider="longer", longer=longer)
+
+
 def turing() -> dict:
     """Turing's paper machine (src/hce/turing.py)."""
     return {"kind": "turing"}
@@ -75,13 +80,14 @@ def name(p: dict) -> str:
     if p["kind"] == "sf_nodes":
         return f"sfn{p['nodes']}"
     if p["kind"] == "hybrid":
-        bits = [f"maia{p['elo']}", f"k{p['k']}", p.get("trigger", "every")]
+        who = [f"sfn{p['nodes']}"] if p.get("nodes") else [f"maia{p['elo']}", f"k{p['k']}"]
+        bits = [*who, p.get("trigger", "every")]
         if p.get("threshold") is not None and p.get("trigger") not in ("every", "rule"):
             bits.append(f"t{p['threshold']}")
         if p.get("forcing"):
             bits.append("forcing")
         # Anything else that is set gets into the name, so no two designs share one.
-        rest = {k: v for k, v in p.items() if k not in ("kind", "elo", "k", "trigger", "threshold", "forcing")
+        rest = {k: v for k, v in p.items() if k not in ("kind", "elo", "k", "nodes", "trigger", "threshold", "forcing")
                 and v is not None}
         decider = rest.pop("decider", "judge")
         if decider == "calc":

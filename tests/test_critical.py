@@ -45,3 +45,16 @@ def test_an_unsure_player_plays_the_favourite_unless_warned(monkeypatch):
     assert played(0.0, "0") == "a2a3"
     assert played(0.0, "0.63") == "e2e4"
     assert played(0.4, "0.63") == "d2d4"
+
+
+def test_a_stockfish_player_thinks_longer_only_when_warned(monkeypatch):
+    from types import SimpleNamespace
+    from hce.hybrid import Hybrid
+    h, asked = Hybrid(1), []
+    h.log = None
+    h.opts |= {"nodes": "900", "decider": "longer", "longer": "8", "trigger": "critical", "threshold": "0.2"}
+    h.player = SimpleNamespace(play=lambda board, limit: asked.append(limit.nodes) or SimpleNamespace(move=chess.Move.from_uci("e2e4")))
+    for lead in (0.1, 0.3):
+        monkeypatch.setattr(h, "lead", lambda: lead)
+        h.choose()
+    assert asked == [900, 7200]

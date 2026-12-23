@@ -13,6 +13,11 @@ top-k candidates (plus forcing moves if enabled):
     calc    Max Calculation (hce.calc) with a memorised evaluator, its time
             divided by a time strategy (hce.timing) and charged to the cost
             ledger. When the game's hours run out, intuition plays on.
+    longer  the same player thinks `longer` times as long
+
+A player above Maia-3's range is full-strength Stockfish limited to `nodes`
+positions a move. Its strength-limited settings (UCI_Elo) can't think longer: they
+pick a weakened move at a fixed depth, whatever the time.
 
 The trigger is chosen by the `trigger` and `threshold` options; see
 src/hce/triggers.py for the choices. With `record_labels` the judge also scores
@@ -54,6 +59,7 @@ OPTIONS = {  # name: (type, default)
     "threshold": ("string", "0.05"), "forcing": ("check", "false"),
     "judge_nodes": ("spin", 1_000_000), "record_labels": ("check", "false"),
     "favourite": ("string", "0"),  # below this chance of the likeliest move, play it unless critical
+    "nodes": ("spin", 0), "longer": ("string", "8"),
     "decider": ("string", "judge"), "evaluator": ("string", "material"),
     "positional": ("string", "none"),  # weights that add one score per candidate: see hce.calc
     "plan_share": ("string", "1"),  # of a pattern's planned cost, what dropping lines usually leaves
@@ -138,6 +144,7 @@ class Hybrid:
         self.maia = None
         self.shared = False  # intuition from the batched server (hce.serving)
         self.judge = None
+        self.player = None  # a Stockfish limited to `nodes`, instead of Maia-3
         self.warner = None  # finds critical positions, for the perfect warning
         self.board = chess.Board()
         self.position_line = "position startpos"
@@ -146,7 +153,10 @@ class Hybrid:
         self.log = open(os.path.join(logdir, f"moves_{os.getpid()}.jsonl"), "a") if logdir else None
 
     def ensure_started(self) -> None:
-        if self.maia is None:
+        if int(self.opts["nodes"]) and self.player is None:
+            self.player = chess.engine.SimpleEngine.popen_uci(str(path("stockfish")), timeout=120)
+            self.player.configure({"Threads": 1, "Hash": 16})  # as the fixed-node ladder's players
+        if self.maia is None and self.player is None:
             shared, elo = os.environ.get("HCE_MAIA_SOCKET"), int(self.opts["elo"])
             warned = self.opts["trigger"] in ("critical", "surprise")
             self.shared = bool(shared) and (warned or self.opts["trigger"] == "policy" or (
@@ -249,7 +259,24 @@ class Hybrid:
         a, b = (max(-3000, min(3000, i["score"].pov(self.board.turn).score(mate_score=100_000))) for i in infos)
         return 1 / (1 + math.exp(-a / WDL_SCALE)) - 1 / (1 + math.exp(-b / WDL_SCALE))
 
+    def choose_by_search(self) -> chess.Move:
+        """A node-limited Stockfish that searches `longer` times as many positions when warned."""
+        t0, nodes = time.time(), int(self.opts["nodes"])
+        trigger = make_trigger(self.opts["trigger"], float(self.opts["threshold"]))
+        critical = trigger.decide(Context(self.board, [], 0, [], None, None, self.lead)).critical
+        if critical:
+            nodes = round(nodes * float(self.opts["longer"]))
+        move = self.player.play(self.board, chess.engine.Limit(nodes=nodes)).move
+        if self.log:
+            self.log.write(json.dumps({"fen": self.board.fen(), "ply": self.board.ply(), "trigger": trigger.name,
+                                       "critical": critical, "nodes": nodes, "played": move.uci(),
+                                       "secs": round(time.time() - t0, 3)}) + "\n")
+            self.log.flush()
+        return move
+
     def choose(self) -> chess.Move:
+        if self.player:
+            return self.choose_by_search()
         t0 = time.time()
         sampled_uci, cands = self.intuition()
         sampled = chess.Move.from_uci(sampled_uci)
@@ -343,7 +370,7 @@ class Hybrid:
                 break
         if self.maia:
             self.maia.close()
-        for engine in (self.judge, self.warner):
+        for engine in (self.judge, self.warner, self.player):
             if engine:
                 engine.quit()
 

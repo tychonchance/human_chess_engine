@@ -12,7 +12,8 @@ separate program, through files.
 Each input line is {"fen": ..., "moves": [uci, ...], "elo": n}: the position is
 the FEN after the moves, and the positions along the way are the history the
 model sees (it uses the last eight). Each output line, in the same order, is
-{"top": [[uci, probability], ...]}, the likeliest legal moves at temperature 1.
+{"top": [[uci, probability], ...], "value": v}: the likeliest legal moves at
+temperature 1, and the expected score for the side to move.
 The probabilities are those of maia_policy_uci.py with --use-uci-history.
 """
 
@@ -72,16 +73,18 @@ def main():
         for tokens, mask, elo, black in loader:
             tokens, mask, elo = (x.to(cfg.device, non_blocking=True) for x in (tokens, mask, elo))
             with autocast("cuda", enabled=cfg.use_amp and cfg.device.startswith("cuda")):
-                logits = engine.model(tokens, elo, elo)[0]
+                logits, value = engine.model(tokens, elo, elo)[:2]
+            loss_draw_win = torch.softmax(value.float(), dim=-1)
+            value = (loss_draw_win[:, 2] + loss_draw_win[:, 1] / 2).tolist()
             probs = torch.softmax(logits.float().masked_fill(~mask, float("-inf")), dim=-1)
             p, idx = torch.topk(probs, k=a.top, dim=-1)
-            for ps, ids, flip in zip(p.tolist(), idx.tolist(), black.tolist()):
+            for ps, ids, flip, v in zip(p.tolist(), idx.tolist(), black.tolist(), value):
                 top = []
                 for q, j in zip(ps, ids):
                     if q > 0:  # fewer legal moves than `top`
                         uci = engine.idx_to_move[j]
                         top.append([mirror_move(uci) if flip else uci, round(q, 6)])
-                out.write(json.dumps({"top": top}) + "\n")
+                out.write(json.dumps({"top": top, "value": round(v, 5)}) + "\n")
     os.replace(tmp, a.output)
 
 

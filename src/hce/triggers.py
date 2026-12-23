@@ -15,6 +15,8 @@ hybrid player's `trigger` and `threshold` UCI options.
                `threshold` in expected score, whoever is playing; ceiling studies only
     surprise   the same, weighted by how unsure the player is of the likeliest
                move, so that obvious recaptures don't count; ceiling studies only
+    random     a share `threshold` of moves, picked by the position alone; shows what
+               the same extra thinking adds in the wrong places
     maiavalue  the value head spreads the top-k by more than `threshold`; free
 
 To add a trigger, subclass Trigger and register it in TRIGGERS. A trained
@@ -27,6 +29,7 @@ gap in expected score between the judge's best candidate and the intuition move
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -91,6 +94,13 @@ class Surprise(Trigger):
 
     def decide(self, ctx):
         return Decision(ctx.lead() * (1 - ctx.candidates[0].policy) >= self.threshold)
+
+
+class Random(Trigger):
+    name = "random"
+
+    def decide(self, ctx):
+        return Decision(random.Random(ctx.board.fen()).random() < self.threshold)
 
 
 class Policy(Trigger):
@@ -162,7 +172,7 @@ def rule_trigger(board: chess.Board) -> bool:
     return len(attackers) >= 3
 
 
-TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Policy, MaiaValue, Rule)}
+TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Random, Policy, MaiaValue, Rule)}
 
 
 def make_trigger(name: str, threshold: float = 0.0) -> Trigger:
