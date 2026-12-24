@@ -15,6 +15,8 @@ hybrid player's `trigger` and `threshold` UCI options.
                `threshold` in expected score, whoever is playing; ceiling studies only
     surprise   the same, weighted by how unsure the player is of the likeliest
                move, so that obvious recaptures don't count; ceiling studies only
+    hidden     the same for a node-limited Stockfish: critical counts only when the
+               player's first thought isn't the best move; ceiling studies only
     random     a share `threshold` of moves, picked by the position alone; shows what
                the same extra thinking adds in the wrong places
     maiavalue  the value head spreads the top-k by more than `threshold`; free
@@ -47,6 +49,7 @@ class Context:
     sampled: chess.Move         # the intuition model's own move
     judge: Callable[[list[chess.Move]], dict[chess.Move, float]]
     lead: Callable[[], float] = lambda: 0.0  # of the best legal move over the second best
+    misled: Callable[[], bool] = lambda: False  # the player's first thought isn't the best move
 
 
 @dataclass
@@ -94,6 +97,13 @@ class Surprise(Trigger):
 
     def decide(self, ctx):
         return Decision(ctx.lead() * (1 - ctx.candidates[0].policy) >= self.threshold)
+
+
+class Hidden(Trigger):
+    name = "hidden"
+
+    def decide(self, ctx):
+        return Decision(ctx.lead() >= self.threshold and ctx.misled())
 
 
 class Random(Trigger):
@@ -172,7 +182,7 @@ def rule_trigger(board: chess.Board) -> bool:
     return len(attackers) >= 3
 
 
-TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Random, Policy, MaiaValue, Rule)}
+TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Hidden, Random, Policy, MaiaValue, Rule)}
 
 
 def make_trigger(name: str, threshold: float = 0.0) -> Trigger:

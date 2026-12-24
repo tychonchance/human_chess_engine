@@ -60,6 +60,20 @@ def test_a_stockfish_player_thinks_longer_only_when_warned(monkeypatch):
     assert asked == [900, 7200]
 
 
+def test_a_hidden_warning_needs_a_first_thought_that_is_wrong(monkeypatch):
+    from types import SimpleNamespace
+    from hce.hybrid import Hybrid
+    h, asked = Hybrid(1), []
+    h.log, h.best = None, chess.Move.from_uci("d2d4")
+    h.opts |= {"nodes": "900", "decider": "longer", "longer": "8", "trigger": "hidden", "threshold": "0.06"}
+    h.player = SimpleNamespace(play=lambda board, limit: asked.append(limit.nodes) or SimpleNamespace(move=chess.Move.from_uci("e2e4")))
+    for lead, thought in ((0.3, "d2d4"), (0.3, "e2e4"), (0.01, "e2e4")):
+        monkeypatch.setattr(h, "lead", lambda: lead)
+        h.warner = SimpleNamespace(play=lambda board, limit, game: SimpleNamespace(move=chess.Move.from_uci(thought)))
+        h.choose()
+    assert asked == [900, 7200, 900]
+
+
 def test_a_maia_player_looks_ahead_with_its_own_judgement():
     # White's favourite, Qxf7+, loses the queen; its own judgement one move later says so.
     from types import SimpleNamespace

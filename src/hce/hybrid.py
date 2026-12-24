@@ -170,7 +170,7 @@ class Hybrid:
             self.new_game()
         needs_judge = self.opts["decider"] == "judge" or self.opts["trigger"] == "oracle" \
             or self.opts["record_labels"] == "true"
-        if self.warner is None and self.opts["trigger"] in ("critical", "surprise"):
+        if self.warner is None and self.opts["trigger"] in ("critical", "surprise", "hidden"):
             self.warner = chess.engine.SimpleEngine.popen_uci(str(path("stockfish")), timeout=120)
             self.warner.configure({"Threads": 1, "Hash": 16})
         if self.judge is None and needs_judge:
@@ -260,8 +260,16 @@ class Hybrid:
         if self.board.legal_moves.count() < 2:
             return 0.0
         infos = self.warner.analyse(self.board, chess.engine.Limit(nodes=WARNING_NODES), multipv=2, game=object())
+        self.best = infos[0]["pv"][0]
         a, b = (max(-3000, min(3000, i["score"].pov(self.board.turn).score(mate_score=100_000))) for i in infos)
         return 1 / (1 + math.exp(-a / WDL_SCALE)) - 1 / (1 + math.exp(-b / WDL_SCALE))
+
+    def misled(self) -> bool:
+        """Whether the node-limited player's first thought, a search `longer` times shorter
+        than usual, isn't the best move. Call after `lead`. The warner does the searching,
+        so that the player gains nothing from it."""
+        glance = chess.engine.Limit(nodes=round(int(self.opts["nodes"]) / float(self.opts["longer"])))
+        return self.warner.play(self.board, glance, game=object()).move != self.best
 
     def looking_ahead(self, board: chess.Board, moves: int) -> float:
         """Expected score for the side to move, `moves` ahead along the player's three
@@ -291,7 +299,7 @@ class Hybrid:
         """A node-limited Stockfish that searches `longer` times as many positions when warned."""
         t0, nodes = time.time(), int(self.opts["nodes"])
         trigger = make_trigger(self.opts["trigger"], float(self.opts["threshold"]))
-        critical = trigger.decide(Context(self.board, [], 0, [], None, None, self.lead)).critical
+        critical = trigger.decide(Context(self.board, [], 0, [], None, None, self.lead, self.misled)).critical
         if critical:
             nodes = round(nodes * float(self.opts["longer"]))
         move = self.player.play(self.board, chess.engine.Limit(nodes=nodes)).move

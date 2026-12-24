@@ -146,6 +146,38 @@
   "run": "longer",
   "player": {
    "kind": "hybrid",
+   "nodes": 929,
+   "trigger": "hidden",
+   "threshold": 0.064,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2600,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 1791,
+   "trigger": "hidden",
+   "threshold": 0.06,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2800,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
    "elo": 2600,
    "k": 3,
    "trigger": "critical",
@@ -201,12 +233,12 @@
   "player": {
    "kind": "hybrid",
    "nodes": 929,
-   "trigger": "critical",
-   "threshold": 0.1,
+   "trigger": "hidden",
+   "threshold": 0.04,
    "decider": "longer",
    "longer": 8
   },
-  "guess": 2600,
+  "guess": 2670,
   "target": 28,
   "max_games": 720,
   "chunks": 1
@@ -217,12 +249,12 @@
   "player": {
    "kind": "hybrid",
    "nodes": 1791,
-   "trigger": "critical",
-   "threshold": 0.1,
+   "trigger": "hidden",
+   "threshold": 0.038,
    "decider": "longer",
    "longer": 8
   },
-  "guess": 2800,
+  "guess": 2870,
   "target": 28,
   "max_games": 720,
   "chunks": 1
@@ -303,6 +335,54 @@
    "longer": 8
   },
   "guess": 2620,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 1347,
+   "trigger": "hidden",
+   "threshold": 0.062,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2700,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 929,
+   "trigger": "critical",
+   "threshold": 0.1,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2600,
+  "target": 28,
+  "max_games": 720,
+  "chunks": 1
+ },
+ {
+  "type": "rate",
+  "run": "longer",
+  "player": {
+   "kind": "hybrid",
+   "nodes": 1791,
+   "trigger": "critical",
+   "threshold": 0.1,
+   "decider": "longer",
+   "longer": 8
+  },
+  "guess": 2800,
   "target": 28,
   "max_games": 720,
   "chunks": 1
