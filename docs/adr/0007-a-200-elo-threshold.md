@@ -1,6 +1,6 @@
 # A design is worth learning only if it adds 200 Elo
 
-Status: accepted by Tycho on 23 December 2026 (UTC).
+Status: accepted by Tycho on 23 December 2026 (UTC). Amended on 24 December: the threshold doesn't apply to the critical-moment algorithm (see the end).
 
 Learning one of these algorithms means memorising many values and practising mental arithmetic. If the gain is marginal, a player's time is better spent on puzzles, opening preparation and match play.
 
@@ -21,6 +21,15 @@ Under decision 2 none of these passes: the first two rows are what players alrea
 
 ## Consequences
 
-- Critical-position designs are judged against this threshold, for a player who otherwise plays their own move. A predictor has to do so with imperfect warnings, so a perfect warning must clear 200 by a margin.
 - Experiment A of the [criticisms](../objective2-criticisms.md), where the player starts from their own move, becomes the main test of Max's method for the paper.
 - Gate 5 (300 Elo over the 1500 player's intuition) is unchanged until Tycho decides otherwise.
+
+## Amendment: the critical-moment algorithm (Tycho, 24 December 2026)
+
+The threshold is for algorithms that replace a player's judgement and take long to learn. The critical-moment algorithm does something else: it tells a player when to spend their time. Tycho's reasons:
+
+- Time is a critical resource in chess, so knowing when to spend it has value in itself.
+- The number of warnings needn't be two a game.
+- A small gain is worth more at the top. On the list of 1 December 2026, the player ranked 31st has 2702 ([source](https://chessbinder.com/players/top), read from FIDE that day). Fifty more points would make them about 9th, and 18 more about 20th.
+
+So this algorithm is judged by the Elo it adds **at equal total thinking time**, against the same player spending it evenly and against the player's own sense of when to think. The number of warnings, and how much longer to think on each, are chosen by experiment. A gain counts when a direct match shows it is above zero. No other minimum is set.

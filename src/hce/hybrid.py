@@ -63,7 +63,7 @@ OPTIONS = {  # name: (type, default)
     "threshold": ("string", "0.05"), "forcing": ("check", "false"),
     "judge_nodes": ("spin", 1_000_000), "record_labels": ("check", "false"),
     "favourite": ("string", "0"),  # below this chance of the likeliest move, play it unless critical
-    "nodes": ("spin", 0), "longer": ("string", "8"), "ahead": ("spin", 3), "trust": ("string", "0.02"),
+    "nodes": ("spin", 0), "longer": ("string", "8"), "glance": ("spin", 0), "ahead": ("spin", 3), "trust": ("string", "0.02"),
     "decider": ("string", "judge"), "evaluator": ("string", "material"),
     "positional": ("string", "none"),  # weights that add one score per candidate: see hce.calc
     "plan_share": ("string", "1"),  # of a pattern's planned cost, what dropping lines usually leaves
@@ -170,7 +170,7 @@ class Hybrid:
             self.new_game()
         needs_judge = self.opts["decider"] == "judge" or self.opts["trigger"] == "oracle" \
             or self.opts["record_labels"] == "true"
-        if self.warner is None and self.opts["trigger"] in ("critical", "surprise", "hidden"):
+        if self.warner is None and self.opts["trigger"] in ("critical", "surprise", "hidden", "unsettled"):
             self.warner = chess.engine.SimpleEngine.popen_uci(str(path("stockfish")), timeout=120)
             self.warner.configure({"Threads": 1, "Hash": 16})
         if self.judge is None and needs_judge:
@@ -265,11 +265,19 @@ class Hybrid:
         return 1 / (1 + math.exp(-a / WDL_SCALE)) - 1 / (1 + math.exp(-b / WDL_SCALE))
 
     def misled(self) -> bool:
-        """Whether the node-limited player's first thought, a search `longer` times shorter
-        than usual, isn't the best move. Call after `lead`. The warner does the searching,
-        so that the player gains nothing from it."""
-        glance = chess.engine.Limit(nodes=round(int(self.opts["nodes"]) / float(self.opts["longer"])))
-        return self.warner.play(self.board, glance, game=object()).move != self.best
+        """Whether the node-limited player's first thought isn't the best move: a search of
+        `glance` nodes, or `longer` times shorter than usual. Call after `lead`."""
+        return self.thought(int(self.opts["glance"]) or round(int(self.opts["nodes"]) / float(self.opts["longer"]))) != self.best
+
+    def unsettled(self) -> bool:
+        """Whether the node-limited player's choice changed in the second half of its usual thinking."""
+        nodes = int(self.opts["nodes"])
+        return self.thought(nodes) != self.thought(nodes // 2)
+
+    def thought(self, nodes: int) -> chess.Move:
+        """What the node-limited player would choose after `nodes`. The warner does the
+        searching, so that the player gains nothing from it."""
+        return self.warner.play(self.board, chess.engine.Limit(nodes=nodes), game=object()).move
 
     def looking_ahead(self, board: chess.Board, moves: int) -> float:
         """Expected score for the side to move, `moves` ahead along the player's three
@@ -299,7 +307,7 @@ class Hybrid:
         """A node-limited Stockfish that searches `longer` times as many positions when warned."""
         t0, nodes = time.time(), int(self.opts["nodes"])
         trigger = make_trigger(self.opts["trigger"], float(self.opts["threshold"]))
-        critical = trigger.decide(Context(self.board, [], 0, [], None, None, self.lead, self.misled)).critical
+        critical = trigger.decide(Context(self.board, [], 0, [], None, None, self.lead, self.misled, self.unsettled)).critical
         if critical:
             nodes = round(nodes * float(self.opts["longer"]))
         move = self.player.play(self.board, chess.engine.Limit(nodes=nodes)).move

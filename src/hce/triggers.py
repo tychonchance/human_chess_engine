@@ -17,6 +17,8 @@ hybrid player's `trigger` and `threshold` UCI options.
                move, so that obvious recaptures don't count; ceiling studies only
     hidden     the same for a node-limited Stockfish: critical counts only when the
                player's first thought isn't the best move; ceiling studies only
+    unsettled  a node-limited Stockfish's own sense: its choice changed in the second half
+               of its usual thinking; free, since it was thinking anyway
     random     a share `threshold` of moves, picked by the position alone; shows what
                the same extra thinking adds in the wrong places
     maiavalue  the value head spreads the top-k by more than `threshold`; free
@@ -50,6 +52,7 @@ class Context:
     judge: Callable[[list[chess.Move]], dict[chess.Move, float]]
     lead: Callable[[], float] = lambda: 0.0  # of the best legal move over the second best
     misled: Callable[[], bool] = lambda: False  # the player's first thought isn't the best move
+    unsettled: Callable[[], bool] = lambda: False  # its choice changed as it thought
 
 
 @dataclass
@@ -104,6 +107,13 @@ class Hidden(Trigger):
 
     def decide(self, ctx):
         return Decision(ctx.lead() >= self.threshold and ctx.misled())
+
+
+class Unsettled(Trigger):
+    name = "unsettled"
+
+    def decide(self, ctx):
+        return Decision(ctx.unsettled())
 
 
 class Random(Trigger):
@@ -182,7 +192,7 @@ def rule_trigger(board: chess.Board) -> bool:
     return len(attackers) >= 3
 
 
-TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Hidden, Random, Policy, MaiaValue, Rule)}
+TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Hidden, Unsettled, Random, Policy, MaiaValue, Rule)}
 
 
 def make_trigger(name: str, threshold: float = 0.0) -> Trigger:

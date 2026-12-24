@@ -53,7 +53,7 @@ Objective 2 has to separate two kinds of weakness in this design:
 
 ## Unit of account: Elo added per hour of calculation
 
-**Worth learning:** an algorithm is recommended to a player only if it adds at least 200 Elo ([ADR 0007](adr/0007-a-200-elo-threshold.md), measured against the same player unaided, and not counting what players already do).
+**Worth learning:** an algorithm is recommended to a player only if it adds at least 200 Elo ([ADR 0007](adr/0007-a-200-elo-threshold.md), measured against the same player unaided, and not counting what players already do). The critical-moment algorithm is exempt: it is judged by what it adds at equal thinking time.
 
 Every design is judged by how much it lifts the simulated 1500 player, against the human time it costs per game. This turns the brief's guiding principle into something a match can test.
 
@@ -327,7 +327,7 @@ Phase 5 cuts human effort on the lead architecture without losing strength (brie
 
 It differs from the triggers used so far, which ask whether the player feels unsure. The steps:
 
-1. Label positions with Stockfish: critical when the best move beats the second best by a set margin in expected score, counting all legal moves. Choose the margin so that an average game has two or three such positions for the player.
+1. Label positions with Stockfish: critical when the best move beats the second best by a set margin in expected score, counting all legal moves. The first margin gave two or three such positions a game; since 24 December the number is chosen by experiment.
 2. Measure the ceiling first: how much Elo does a perfect warning add at 1500, 2200 and 2600, when the player then thinks longer, or calculates only there? Phase 0's oracle trigger, which judged 20–26% of moves, kept most of the every-move ceiling.
 3. Fit small rules and networks to the label, and report how many critical positions each finds, how many warnings are false, and its cost by hand on every move.
 4. Test the best one in play against the player's own sense and the written rule, at equal hours.

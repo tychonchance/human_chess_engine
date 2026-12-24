@@ -74,6 +74,20 @@ def test_a_hidden_warning_needs_a_first_thought_that_is_wrong(monkeypatch):
     assert asked == [900, 7200, 900]
 
 
+def test_an_unsettled_player_is_one_that_changed_its_mind():
+    from types import SimpleNamespace
+    from hce.hybrid import Hybrid
+    h, asked = Hybrid(1), []
+    h.log = None
+    h.opts |= {"nodes": "900", "decider": "longer", "longer": "8", "trigger": "unsettled"}
+    h.player = SimpleNamespace(play=lambda board, limit: asked.append(limit.nodes) or SimpleNamespace(move=chess.Move.from_uci("e2e4")))
+    for halfway in ("e2e4", "d2d4"):
+        h.warner = SimpleNamespace(play=lambda board, limit, game: SimpleNamespace(
+            move=chess.Move.from_uci(halfway if limit.nodes == 450 else "e2e4")))
+        h.choose()
+    assert asked == [900, 7200]
+
+
 def test_a_maia_player_looks_ahead_with_its_own_judgement():
     # White's favourite, Qxf7+, loses the queen; its own judgement one move later says so.
     from types import SimpleNamespace
