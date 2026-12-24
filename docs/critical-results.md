@@ -98,7 +98,7 @@ Tycho, 24 December: the value of a warning is knowing when to spend time, so the
 - **Even spending is therefore too weak a baseline.** Nobody plays that way. A warning has to be measured on top of a sensible time plan.
 - **On top of the plan,** at 2700, a perfect "your first thought is wrong" warning (4 times as long, 17 a game) adds about 28 ± 18 (504 pairs). The perfect critical warning is still to be played.
 - Two or four warnings a game are too few when time is fixed: about 10 longer thinks in 40 moves did best offline (`python -m hce.spending`).
-- Offline loss predicts Elo well across the ladder of nodes (correlation 0.99), but it overstated the gains from uneven spending by two to three times at 2700.
+- Offline loss predicts Elo well across the ladder of nodes (correlation 0.99). At 2700 it also predicted the plan (+89), the capture check (+86) and the critical warning (+89) roughly right, but put the "first thought is wrong" warning at +209, where matches gave +78.
 - A person's endgames differ from Stockfish's, which needs few nodes there. The size of the plan's gain won't carry over to people.
 
 ## Regenerate
