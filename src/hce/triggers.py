@@ -10,6 +10,8 @@ hybrid player's `trigger` and `threshold` UCI options.
                by more than `threshold` in expected score; ceiling studies only
     rule       the manual's board rule, charged every move at the configured cap
     capture    some capture is legal: the simplest check a person can make; free
+    men        at least `threshold` men are on the board: the stage of the game alone,
+               a control for checks that mostly fire before the endgame; free
     policy     the human's own sense: the top move's probability is below
                `threshold`; free (Gate 0 calibration: 0.63)
     critical   a perfect warning: the best legal move beats the second best by
@@ -124,6 +126,13 @@ class Capture(Trigger):
         return Decision(any(ctx.board.is_capture(m) for m in ctx.board.legal_moves))
 
 
+class Men(Trigger):
+    name = "men"
+
+    def decide(self, ctx):
+        return Decision(chess.popcount(ctx.board.occupied) >= self.threshold)
+
+
 class Random(Trigger):
     name = "random"
 
@@ -200,7 +209,7 @@ def rule_trigger(board: chess.Board) -> bool:
     return len(attackers) >= 3
 
 
-TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Hidden, Unsettled, Capture, Random, Policy, MaiaValue, Rule)}
+TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Hidden, Unsettled, Capture, Men, Random, Policy, MaiaValue, Rule)}
 
 
 def make_trigger(name: str, threshold: float = 0.0) -> Trigger:

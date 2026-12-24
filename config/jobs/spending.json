@@ -117,6 +117,25 @@
   "run": "spending",
   "a": {
    "kind": "hybrid",
+   "nodes": 645,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1721
+  },
+  "pairs": 996,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
    "nodes": 195,
    "trigger": "hidden",
    "decider": "longer",
@@ -230,6 +249,25 @@
   "run": "spending",
   "a": {
    "kind": "hybrid",
+   "nodes": 334,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 853
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
    "nodes": 283,
    "trigger": "hidden",
    "decider": "longer",
@@ -333,6 +371,25 @@
   "b": {
    "kind": "sf_nodes",
    "nodes": 1318
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 485,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1202
   },
   "pairs": 504,
   "pairs_per_chunk": 12,

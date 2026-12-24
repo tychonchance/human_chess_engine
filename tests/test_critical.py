@@ -78,6 +78,7 @@ def test_the_simplest_warning_is_a_legal_capture():
     from hce.triggers import Context, make_trigger
     for fen, warned in ((chess.STARTING_FEN, False), ("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", True)):
         assert make_trigger("capture").decide(Context(chess.Board(fen), [], 0, [], None, None)).critical == warned
+        assert make_trigger("men", 12).decide(Context(chess.Board(fen), [], 0, [], None, None)).critical != warned
 
 
 def test_an_unsettled_player_is_one_that_changed_its_mind():

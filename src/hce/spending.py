@@ -17,6 +17,7 @@ same time evenly. Signals, picked at the same number of moves in 40:
     unsettled   the player's own: how lately its choice changed as it thought; no engine needed
     rule        the manual's board rule: a check, a threat or a good capture
     capture     some capture is legal
+    men         at least 12 men are on the board: a control, because captures are rarer in endgames
     random      any move
 
 The share of moves a signal picks in games differs from the share offline. So short
@@ -48,7 +49,8 @@ JOBS = ROOT / "config/jobs"
 DOUBLING = 243  # Elo for twice the nodes, between 1,000 and 3,000 on the ladder
 # Splits to play: signal, its threshold, times as long, share of the usual nodes on ordinary moves, pairs of games at 2700 and below
 SPLITS = [("hidden", 0.008, 16, 0.21, 396, 300), ("critical", 0.026, 4, 0.57, 996, 504), ("unsettled", None, 2, 0.74, 996, 504),
-          ("hidden", 0.04, 16, 0.52, 396, 300), ("rule", None, 4, 0.36, 996, 504), ("capture", None, 4, 0.36, 996, 504)]
+          ("hidden", 0.04, 16, 0.52, 396, 300), ("rule", None, 4, 0.36, 996, 504), ("capture", None, 4, 0.36, 996, 504),
+          ("men", 12, 4, 0.36, 996, 504)]
 
 
 def study(rows: list[dict]) -> list[dict]:
@@ -139,7 +141,8 @@ def main() -> None:
         jitter = np.random.default_rng(0).random(len(rows))
         signals = {"hidden": lead * [r["chosen"][0] != r["best"] for r in rows], "critical": lead, "unsettled": late + jitter, "random": jitter}
         boards = [chess.Board(r["fen"]) for r in rows]
-        signs = {"rule": [rule_trigger(b) for b in boards], "capture": [any(map(b.is_capture, b.legal_moves)) for b in boards]}
+        signs = {"rule": [rule_trigger(b) for b in boards], "capture": [any(map(b.is_capture, b.legal_moves)) for b in boards],
+                 "men": [chess.popcount(b.occupied) >= 12 for b in boards]}
         print(f"\n{label} ({n} nodes): signal | moves in 40 | times as long | ordinary moves get | saved in 40 moves | about Elo")
         for name, signal in signals.items():
             order = np.argsort(-signal, kind="stable")
