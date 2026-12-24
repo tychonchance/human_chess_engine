@@ -121,8 +121,11 @@ def run_job(job: dict, play) -> dict:
     kind = job.pop("type")
     if kind != "match":
         return (rate.rate_many if kind == "rate" else sprt.test)(**job, play=play)
+    side_by_side = job.pop("chunks", None)  # fewer at once, for players that run several engines
     m = MatchSpec(**job)
-    play([(job, i) for i in range(-(-m.pairs // m.pairs_per_chunk))])
+    tasks = [(job, i) for i in range(-(-m.pairs // m.pairs_per_chunk))]
+    for i in range(0, len(tasks), side_by_side or len(tasks)):
+        play(tasks[i:i + (side_by_side or len(tasks))])
     table = ratings.score_table(sorted(m.dir.glob("chunk_*.pgn")))
     return {"match": m.dir.name, "white_points": {f"{w} - {b}": t for (w, b), t in table.items()}}
 

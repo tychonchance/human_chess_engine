@@ -42,8 +42,10 @@ GRID, JUDGE, OUT = [116 * 2 ** k for k in range(9)], 200_000, FILE.parent / "spe
 PLAYERS = {929: "2500", 1347: "2600", 1791: "2700"}
 LADDER = {100: 2051, 300: 2196, 1000: 2496, 3000: 2881, 10000: 3127}  # nodes: rating in matches (ADR 0003)
 JOBS = ROOT / "config/jobs"
-# Splits to play: signal, its threshold, times as long, share of the usual nodes on ordinary moves, pairs of games
-SPLITS = [("hidden", 0.008, 16, 0.21, 300), ("hidden", 0.04, 16, 0.52, 500), ("critical", 0.026, 4, 0.57, 500), ("unsettled", None, 2, 0.74, 1000)]
+DOUBLING = 243  # Elo for twice the nodes, between 1,000 and 3,000 on the ladder
+# Splits to play: signal, its threshold, times as long, share of the usual nodes on ordinary moves, pairs of games at 2700 and below
+SPLITS = [("hidden", 0.008, 16, 0.21, 396, 300), ("critical", 0.026, 4, 0.57, 996, 504), ("unsettled", None, 2, 0.74, 996, 504),
+          ("hidden", 0.04, 16, 0.52, 396, 300)]
 
 
 def study(rows: list[dict]) -> list[dict]:
@@ -90,27 +92,27 @@ def spent(run: str, name: str) -> tuple[float, float]:
 def write_jobs(main_run: bool) -> None:
     jobs = []
     for nodes in (1791, 929, 1347):
-        for *split_, pairs in SPLITS:
+        for *split_, top, below in SPLITS:
             a = splitter(nodes, *split_)
             even = round(spent("spending-pilots", players.name(a))[0]) if main_run else nodes
             jobs.append({"type": "match", "run": "spending" if main_run else "spending-pilots", "a": a, "b": players.stockfish_nodes(even),
-                         "pairs": pairs if main_run else 12, "pairs_per_chunk": 12})
+                         "pairs": (top if nodes == 1791 else below) if main_run else 12, "pairs_per_chunk": 12, "chunks": 1})
     (JOBS / f"spending{'' if main_run else '-pilots'}.json").write_text(json.dumps(jobs, indent=1) + "\n")
 
 
 def results() -> None:
     from .matches import MatchSpec
     from .sprt import pair_scores
-    print("split | against | score | Elo | pairs | nodes a move | longer thinks a game")
+    print("split | against | score | Elo | at exactly equal time | pairs | nodes a move | longer thinks a game")
     for job in json.loads((JOBS / "spending.json").read_text()):
-        m = MatchSpec(**{k: v for k, v in job.items() if k != "type"})
+        m = MatchSpec(**{k: v for k, v in job.items() if k not in ("type", "chunks")})
         name = players.name(m.a)
         if not (s := np.array(pair_scores(sorted(m.dir.glob("chunk_*.pgn")), name))).size:
             continue
         mean, err = s.mean(), 1.96 * s.std() / len(s) ** 0.5
         lo, mid, hi = (400 * np.log10(q / (1 - q)) for q in (mean - err, mean, mean + err))
         nodes, longer = spent(m.run, name)
-        print(f"{name} | {players.name(m.b)} | {mean:.1%} | {mid:+.0f} ({lo:+.0f} to {hi:+.0f}) | {len(s)} | {nodes:.0f} | {longer:.1f}")
+        print(f"{name} | {players.name(m.b)} | {mean:.1%} | {mid:+.0f} ({lo:+.0f} to {hi:+.0f}) | {mid - DOUBLING * np.log2(nodes / m.b['nodes']):+.0f} | {len(s)} | {nodes:.0f} | {longer:.1f}")
 
 
 def main() -> None:

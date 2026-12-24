@@ -1,0 +1,233 @@
+[
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 376,
+   "trigger": "hidden",
+   "decider": "longer",
+   "longer": 16,
+   "threshold": 0.008,
+   "glance": 116
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1736
+  },
+  "pairs": 396,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 1021,
+   "trigger": "critical",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 0.026
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1741
+  },
+  "pairs": 996,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 1325,
+   "trigger": "unsettled",
+   "decider": "longer",
+   "longer": 2
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1788
+  },
+  "pairs": 996,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 931,
+   "trigger": "hidden",
+   "decider": "longer",
+   "longer": 16,
+   "threshold": 0.04,
+   "glance": 116
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1669
+  },
+  "pairs": 396,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 195,
+   "trigger": "hidden",
+   "decider": "longer",
+   "longer": 16,
+   "threshold": 0.008,
+   "glance": 116
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 830
+  },
+  "pairs": 300,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 530,
+   "trigger": "critical",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 0.026
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 913
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 687,
+   "trigger": "unsettled",
+   "decider": "longer",
+   "longer": 2
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 890
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 483,
+   "trigger": "hidden",
+   "decider": "longer",
+   "longer": 16,
+   "threshold": 0.04,
+   "glance": 116
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 871
+  },
+  "pairs": 300,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 283,
+   "trigger": "hidden",
+   "decider": "longer",
+   "longer": 16,
+   "threshold": 0.008,
+   "glance": 116
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1217
+  },
+  "pairs": 300,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 768,
+   "trigger": "critical",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 0.026
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1365
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 997,
+   "trigger": "unsettled",
+   "decider": "longer",
+   "longer": 2
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1299
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 700,
+   "trigger": "hidden",
+   "decider": "longer",
+   "longer": 16,
+   "threshold": 0.04,
+   "glance": 116
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1345
+  },
+  "pairs": 300,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ }
+]
