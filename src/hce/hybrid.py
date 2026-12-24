@@ -58,12 +58,14 @@ from .triggers import Context, make_trigger
 WARNING_NODES = 60_000  # as in hce.critical
 WDL_SCALE = tomllib.loads((ROOT / "config/train.toml").read_text())["wdl_scale"]
 
+EARLY = 12  # men on the board, below which a player with a time plan (`early`) speeds up
+
 OPTIONS = {  # name: (type, default)
     "elo": ("spin", 1500), "k": ("spin", 3), "trigger": ("string", "every"),
     "threshold": ("string", "0.05"), "forcing": ("check", "false"),
     "judge_nodes": ("spin", 1_000_000), "record_labels": ("check", "false"),
     "favourite": ("string", "0"),  # below this chance of the likeliest move, play it unless critical
-    "nodes": ("spin", 0), "longer": ("string", "8"), "glance": ("spin", 0), "ahead": ("spin", 3), "trust": ("string", "0.02"),
+    "nodes": ("spin", 0), "longer": ("string", "8"), "glance": ("spin", 0), "early": ("spin", 1), "ahead": ("spin", 3), "trust": ("string", "0.02"),
     "decider": ("string", "judge"), "evaluator": ("string", "material"),
     "positional": ("string", "none"),  # weights that add one score per candidate: see hce.calc
     "plan_share": ("string", "1"),  # of a pattern's planned cost, what dropping lines usually leaves
@@ -310,6 +312,8 @@ class Hybrid:
         critical = trigger.decide(Context(self.board, [], 0, [], None, None, self.lead, self.misled, self.unsettled)).critical
         if critical:
             nodes = round(nodes * float(self.opts["longer"]))
+        if chess.popcount(self.board.occupied) >= EARLY:  # save time for the part of the game with more to calculate
+            nodes *= int(self.opts["early"])
         move = self.player.play(self.board, chess.engine.Limit(nodes=nodes)).move
         if self.log:
             self.log.write(json.dumps({"fen": self.board.fen(), "ply": self.board.ply(), "trigger": trigger.name,

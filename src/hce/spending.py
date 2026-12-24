@@ -82,14 +82,22 @@ def split(nodes: float, share: float, longer: float) -> float:
     return nodes / (1 + share * (longer - 1))
 
 
-def splitter(nodes: int, signal: str, threshold: float | None, longer: int, ordinary: float) -> dict:
+# The same signals on top of a time plan, against the plan alone: 4 times as long while 12 men or more are on the board
+PLAN = ("men", 12, 4, 0.36)
+ON_TOP = [("hidden", 0.008, 4, 0.206, 504, 504), ("critical", 0.026, 2, 0.288, 996, 504)]
+
+
+def splitter(nodes: int, signal: str, threshold: float | None, longer: int, ordinary: float, **plan) -> dict:
     own = {"threshold": threshold, "glance": GRID[0]} if signal == "hidden" else {"threshold": threshold} if threshold else {}
-    return players.hybrid(nodes=round(nodes * ordinary), trigger=signal, decider="longer", longer=longer, **own)
+    return players.hybrid(nodes=round(nodes * ordinary), trigger=signal, decider="longer", longer=longer, **own, **plan)
 
 
-def spent(run: str, name: str) -> tuple[float, float]:
-    """Nodes a move and warnings a game that a split really had, from its move logs."""
-    games = [[json.loads(line) for line in open(f) if line.endswith("}\n")] for f in glob.glob(f"{RAW}/{run}/{name}__vs__*/chunk_*.moves/*.jsonl")]
+def spent(run: str, player: dict, match: str | None = None) -> tuple[float, float]:
+    """Nodes a move and longer thinks a game that a split really had, from the move logs of
+    the matches it is named first in, or of one `match`."""
+    logs = glob.glob(f"{RAW}/{run}/{match or players.name(player) + '__vs__*'}/chunk_*.moves/*.jsonl")
+    games = [[json.loads(line) for line in open(f) if line.endswith("}\n")] for f in logs]
+    games = [g for g in games if g and g[0]["trigger"] == player["trigger"]]  # when both sides keep a log
     moves = [m for g in games for m in g]
     return sum(m["nodes"] for m in moves) / len(moves), sum(m["critical"] for m in moves) / len(games)
 
@@ -99,9 +107,17 @@ def write_jobs(main_run: bool) -> None:
     for nodes in (1791, 929, 1347):
         for *split_, top, below in SPLITS:
             a = splitter(nodes, *split_)
-            even = round(spent("spending-pilots", players.name(a))[0]) if main_run else nodes
+            even = round(spent("spending-pilots", a)[0]) if main_run else nodes
             jobs.append({"type": "match", "run": "spending" if main_run else "spending-pilots", "a": a, "b": players.stockfish_nodes(even),
                          "pairs": (top if nodes == 1791 else below) if main_run else 12, "pairs_per_chunk": 12, "chunks": 1})
+    for nodes in (1791, 929):
+        for *split_, top, below in ON_TOP:
+            a = splitter(nodes, *split_, early=4)
+            b = splitter(nodes, *PLAN)
+            if main_run:  # the plan's ordinary moves, scaled so that both sides spend the same
+                b["nodes"] = round(b["nodes"] * spent("spending-pilots", a)[0] / spent("spending", b)[0])
+            jobs.append({"type": "match", "run": "spending" if main_run else "spending-pilots", "a": a, "b": b,
+                         "pairs": (top if nodes == 1791 else below) if main_run else 24, "pairs_per_chunk": 12, "chunks": 1})
     (JOBS / f"spending{'' if main_run else '-pilots'}.json").write_text(json.dumps(jobs, indent=1) + "\n")
 
 
@@ -116,8 +132,9 @@ def results() -> None:
             continue
         mean, err = s.mean(), 1.96 * s.std() / len(s) ** 0.5
         lo, mid, hi = (400 * np.log10(q / (1 - q)) for q in (mean - err, mean, mean + err))
-        nodes, longer = spent(m.run, name)
-        print(f"{name} | {players.name(m.b)} | {mean:.1%} | {mid:+.0f} ({lo:+.0f} to {hi:+.0f}) | {mid - DOUBLING * np.log2(nodes / m.b['nodes']):+.0f} | {len(s)} | {nodes:.0f} | {longer:.1f}")
+        nodes, longer = spent(m.run, m.a, m.dir.name)
+        even = m.b["nodes"] if m.b["kind"] == "sf_nodes" else spent(m.run, m.b, m.dir.name)[0]
+        print(f"{name} | {players.name(m.b)} | {mean:.1%} | {mid:+.0f} ({lo:+.0f} to {hi:+.0f}) | {mid - DOUBLING * np.log2(nodes / even):+.0f} | {len(s)} | {nodes:.0f} | {longer:.1f}")
 
 
 def main() -> None:

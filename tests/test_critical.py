@@ -81,6 +81,19 @@ def test_the_simplest_warning_is_a_legal_capture():
         assert make_trigger("men", 12).decide(Context(chess.Board(fen), [], 0, [], None, None)).critical != warned
 
 
+def test_a_time_plan_spends_more_before_the_endgame():
+    from types import SimpleNamespace
+    from hce.hybrid import Hybrid
+    h, asked = Hybrid(1), []
+    h.log = None
+    h.opts |= {"nodes": "100", "decider": "longer", "longer": "2", "early": "4", "trigger": "capture"}
+    h.player = SimpleNamespace(play=lambda board, limit: asked.append(limit.nodes) or SimpleNamespace(move=chess.Move.from_uci("e1d1")))
+    for fen in (chess.STARTING_FEN, "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1"):  # many men; few, with a capture
+        h.board = chess.Board(fen)
+        h.choose()
+    assert asked == [400, 200]
+
+
 def test_an_unsettled_player_is_one_that_changed_its_mind():
     from types import SimpleNamespace
     from hce.hybrid import Hybrid

@@ -394,5 +394,103 @@
   "pairs": 12,
   "pairs_per_chunk": 12,
   "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-pilots",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 369,
+   "trigger": "hidden",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 0.008,
+   "glance": 116,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 645,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 24,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-pilots",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 516,
+   "trigger": "critical",
+   "decider": "longer",
+   "longer": 2,
+   "threshold": 0.026,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 645,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 24,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-pilots",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 191,
+   "trigger": "hidden",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 0.008,
+   "glance": 116,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 334,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 24,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-pilots",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 268,
+   "trigger": "critical",
+   "decider": "longer",
+   "longer": 2,
+   "threshold": 0.026,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 334,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 24,
+  "pairs_per_chunk": 12,
+  "chunks": 1
  }
 ]
