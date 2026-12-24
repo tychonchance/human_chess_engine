@@ -1,6 +1,9 @@
 """How should a player spend a fixed amount of thinking time?
 
-    python -m hce.spending        # needs data/critical/thinking.jsonl; 10 to 20 minutes the first time, kept
+    python -m hce.spending            # needs data/critical/thinking.jsonl; 10 to 20 minutes the first time, kept
+    python -m hce.spending pilots     # writes config/jobs/spending-pilots.json: the splits worth playing
+    python -m hce.spending matches    # after the pilots: config/jobs/spending.json, at equal time
+    python -m hce.spending results    # the matches, from the raw logs
 
 A Stockfish limited by nodes stands in for the player, and nodes stand in for time. In
 4,000 positions from its games it chooses a move after 9 different amounts of thinking,
@@ -13,23 +16,34 @@ same time evenly. Signals, picked at the same number of moves in 40:
     critical    perfect: the best move leads by a lot
     unsettled   the player's own: how lately its choice changed as it thought; no engine needed
     random      any move
+
+The share of moves a signal picks in games differs from the share offline. So short
+pilot matches measure the nodes a split really spends, and its opponent in the main
+match is the same player spending that much on every move.
 """
 
 from __future__ import annotations
 
+import glob
 import json
+import sys
 from multiprocessing import Pool
 
 import chess
 import chess.engine
 import numpy as np
 
-from .config import path
+from . import players
+from .config import RAW, ROOT, path
 from .critical import FILE, MOVES, win
 from .thinking import OUT as POSITIONS
 
 GRID, JUDGE, OUT = [116 * 2 ** k for k in range(9)], 200_000, FILE.parent / "spending.jsonl"
 PLAYERS = {929: "2500", 1347: "2600", 1791: "2700"}
+LADDER = {100: 2051, 300: 2196, 1000: 2496, 3000: 2881, 10000: 3127}  # nodes: rating in matches (ADR 0003)
+JOBS = ROOT / "config/jobs"
+# Splits to play: signal, its threshold, times as long, share of the usual nodes on ordinary moves, pairs of games
+SPLITS = [("hidden", 0.008, 16, 0.21, 300), ("hidden", 0.04, 16, 0.52, 500), ("critical", 0.026, 4, 0.57, 500), ("unsettled", None, 2, 0.74, 1000)]
 
 
 def study(rows: list[dict]) -> list[dict]:
@@ -61,7 +75,47 @@ def split(nodes: float, share: float, longer: float) -> float:
     return nodes / (1 + share * (longer - 1))
 
 
+def splitter(nodes: int, signal: str, threshold: float | None, longer: int, ordinary: float) -> dict:
+    own = {"threshold": threshold, "glance": GRID[0]} if signal == "hidden" else {"threshold": threshold} if threshold else {}
+    return players.hybrid(nodes=round(nodes * ordinary), trigger=signal, decider="longer", longer=longer, **own)
+
+
+def spent(run: str, name: str) -> tuple[float, float]:
+    """Nodes a move and warnings a game that a split really had, from its move logs."""
+    games = [[json.loads(line) for line in open(f) if line.endswith("}\n")] for f in glob.glob(f"{RAW}/{run}/{name}__vs__*/chunk_*.moves/*.jsonl")]
+    moves = [m for g in games for m in g]
+    return sum(m["nodes"] for m in moves) / len(moves), sum(m["critical"] for m in moves) / len(games)
+
+
+def write_jobs(main_run: bool) -> None:
+    jobs = []
+    for nodes in (1791, 929, 1347):
+        for *split_, pairs in SPLITS:
+            a = splitter(nodes, *split_)
+            even = round(spent("spending-pilots", players.name(a))[0]) if main_run else nodes
+            jobs.append({"type": "match", "run": "spending" if main_run else "spending-pilots", "a": a, "b": players.stockfish_nodes(even),
+                         "pairs": pairs if main_run else 12, "pairs_per_chunk": 12})
+    (JOBS / f"spending{'' if main_run else '-pilots'}.json").write_text(json.dumps(jobs, indent=1) + "\n")
+
+
+def results() -> None:
+    from .matches import MatchSpec
+    from .sprt import pair_scores
+    print("split | against | score | Elo | pairs | nodes a move | longer thinks a game")
+    for job in json.loads((JOBS / "spending.json").read_text()):
+        m = MatchSpec(**{k: v for k, v in job.items() if k != "type"})
+        name = players.name(m.a)
+        if not (s := np.array(pair_scores(sorted(m.dir.glob("chunk_*.pgn")), name))).size:
+            continue
+        mean, err = s.mean(), 1.96 * s.std() / len(s) ** 0.5
+        lo, mid, hi = (400 * np.log10(q / (1 - q)) for q in (mean - err, mean, mean + err))
+        nodes, longer = spent(m.run, name)
+        print(f"{name} | {players.name(m.b)} | {mean:.1%} | {mid:+.0f} ({lo:+.0f} to {hi:+.0f}) | {len(s)} | {nodes:.0f} | {longer:.1f}")
+
+
 def main() -> None:
+    if len(sys.argv) > 1:
+        return results() if sys.argv[1] == "results" else write_jobs(sys.argv[1] == "matches")
     if not OUT.exists():
         rows = [r for r in map(json.loads, POSITIONS.read_text().splitlines()) if r["from"] == "anywhere"]
         with Pool(4) as pool:
@@ -70,8 +124,9 @@ def main() -> None:
     rows = [json.loads(line) for line in OUT.read_text().splitlines()]
     loss, lead = np.array([r["loss"] for r in rows]), np.array([r["lead"] for r in rows])
     print(f"{len(rows)} positions. Loss a move by nodes: " + ", ".join(f"{n}: {m:.4f}" for n, m in zip(GRID, loss.mean(0))))
-    elo = 228 / MOVES / (loss_after(loss, 929).mean() - loss_after(loss, 1791).mean())  # 929 and 1,791 nodes are 228 Elo apart in matches
-    print(f"a point saved in 40 moves is worth about {elo:.0f} Elo")
+    x, y = [loss_after(loss, n).mean() * MOVES for n in LADDER], list(LADDER.values())
+    elo = -np.polyfit(x, y, 1)[0]
+    print(f"a point saved in 40 moves is worth about {elo:.0f} Elo (ladder of nodes against loss, correlation {np.corrcoef(x, y)[0, 1]:.3f})")
     for n, label in PLAYERS.items():
         even = loss_after(loss, n)
         seen = max(k for k, g in enumerate(GRID) if g <= n)  # what the player has thought by its usual time
