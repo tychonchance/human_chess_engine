@@ -57,6 +57,28 @@ A warned player won't choose perfectly. Here their odds over the three candidate
 - In about a third of the warned positions, the right move is not among the three candidates.
 - Maia-3 gets no better above its 2600 setting: at 3000 it chooses about as well as at 2600, and at 3500 and above worse. So this method can't test players above that level.
 
+## If the warned player thinks longer
+
+Tycho's design of 24 December: the player thinks longer when warned, and that may change the move. No real players at this stage.
+
+- **2500 and 2700:** full-strength Stockfish limited to 929 and 1,791 nodes a move, and to 8 times as many when warned. `UCI_Elo` players can't be used, because more time doesn't change how they weaken their move.
+- **1500 and the 2600 setting (1912 on our scale):** Maia-3 looks three moves ahead along its own three likeliest moves for each side, and judges the end by its own value head (`src/hce/lookahead.py`). It takes no thinking time of its own.
+- **Not obvious:** for Maia-3, the lead times how unsure the player is. For Stockfish, a lead where the player's first thought (a search an eighth as long) isn't the best move.
+
+Gain over the same player without extra thinking, 384 to 600 games each (`python -m hce.gains`):
+
+| Player | Critical | Critical and not obvious | Random moments | Not obvious, about twice as many |
+| --- | --- | --- | --- | --- |
+| 1500 | +93 ± 34 (1.4 a game) | +156 ± 34 (1.8) | +58 ± 34 (2.9) | +219 ± 34 (3.4) |
+| 2600 setting | +11 ± 34 (1.7) | +113 ± 34 (2.4) | +27 ± 34 (3.2) | +163 ± 34 (4.6) |
+| 2500 | +60 ± 39 (2.3) | +122 ± 39 (2.2) | +48 ± 39 (2.2) | +152 ± 39 (4.2) |
+| 2700 | +18 ± 39 (2.2) | +50 ± 39 (2.1) | -2 ± 39 (2.3) | +101 ± 39 (4.2) |
+
+- **A plain critical warning is a weak signal for strong players.** The 2500 and 2700 players already choose the best move in 96% and 98% of the positions it picked (`python -m hce.thinking`). It adds no more than thinking longer at random moments, within the margins.
+- **The useful warning is "your first thought is wrong".** Per warning, it saves the 2500 player about six times as much as thinking longer on any move.
+- **Stronger players gain less, not more,** in Elo and at the same number of warnings. The margins overlap between neighbours, but the order holds in both "not obvious" columns within each kind of player.
+- **These are ceilings.** Warnings come from a much stronger engine, free of charge. Maia-3's value head probably judges better than a player of its rating: looking one move ahead already gives most of the gain. Stockfish gains more from extra time than a person is likely to.
+- The extra thinking here is on top of the usual time. The next section holds total time fixed.
 
 ## Regenerate
 
