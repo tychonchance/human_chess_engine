@@ -80,6 +80,27 @@ Gain over the same player without extra thinking, 384 to 600 games each (`python
 - **These are ceilings.** Warnings come from a much stronger engine, free of charge. Maia-3's value head probably judges better than a player of its rating: looking one move ahead already gives most of the gain. Stockfish gains more from extra time than a person is likely to.
 - The extra thinking here is on top of the usual time. The next section holds total time fixed.
 
+## At equal total time
+
+Tycho, 24 December: the value of a warning is knowing when to spend time, so the total must stay the same ([ADR 0007](adr/0007-a-200-elo-threshold.md)). Each player below thinks longer on some moves and less on the rest, and plays the same Stockfish spending as many nodes on every move. Elo is corrected for small differences in the nodes really spent (243 Elo per doubling). 996 pairs of games give about ± 13, 504 about ± 19, 300 to 396 about ± 20 to 29 (`python -m hce.spending results`).
+
+| Which moves get more time | Times as long | Longer thinks a game | 2700 | 2600 | 2500 |
+| --- | --- | --- | --- | --- | --- |
+| Perfect: critical | 4 | 17 | +66 | | |
+| Perfect: critical and the first thought is wrong | 16 | 15 | +78 | | +146 |
+| The same, fewer warnings | 16 | 4 | -17 | | |
+| Own sense: the choice changed in the second half of the usual time | 2 | 24 | -16 | | |
+| The manual's rule: a check, a threat or a good capture | 4 | 41 | +5 | +36 | +8 |
+| Some capture is legal | 4 | 38 | +65 | +62 | +64 |
+| **Control: 12 or more men on the board** | 4 | 36 | **+96** | **+90** | **+93** |
+
+- **The control beats the perfect warnings at 2700.** Captures are rarer in endgames, so the capture check mostly saves time for the middlegame, and a plan that only counts men does that better.
+- **Even spending is therefore too weak a baseline.** Nobody plays that way. A warning has to be measured on top of a sensible time plan.
+- **On top of the plan,** at 2700, a perfect "your first thought is wrong" warning (4 times as long, 17 a game) adds about 28 ± 18 (504 pairs). The perfect critical warning is still to be played.
+- Two or four warnings a game are too few when time is fixed: about 10 longer thinks in 40 moves did best offline (`python -m hce.spending`).
+- Offline loss predicts Elo well across the ladder of nodes (correlation 0.99), but it overstated the gains from uneven spending by two to three times at 2700.
+- A person's endgames differ from Stockfish's, which needs few nodes there. The size of the plan's gain won't carry over to people.
+
 ## Regenerate
 
 `python -m hce.cloud play config/jobs/critical-ceiling.json 3`, about $4.30 on Modal's meter, more than the cap, because the cap counts estimated prices.
