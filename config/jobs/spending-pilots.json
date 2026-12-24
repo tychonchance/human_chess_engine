@@ -81,6 +81,42 @@
   "run": "spending-pilots",
   "a": {
    "kind": "hybrid",
+   "nodes": 645,
+   "trigger": "rule",
+   "decider": "longer",
+   "longer": 4
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1791
+  },
+  "pairs": 12,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-pilots",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 645,
+   "trigger": "capture",
+   "decider": "longer",
+   "longer": 4
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1791
+  },
+  "pairs": 12,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-pilots",
+  "a": {
+   "kind": "hybrid",
    "nodes": 195,
    "trigger": "hidden",
    "decider": "longer",
@@ -158,6 +194,42 @@
   "run": "spending-pilots",
   "a": {
    "kind": "hybrid",
+   "nodes": 334,
+   "trigger": "rule",
+   "decider": "longer",
+   "longer": 4
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 929
+  },
+  "pairs": 12,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-pilots",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 334,
+   "trigger": "capture",
+   "decider": "longer",
+   "longer": 4
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 929
+  },
+  "pairs": 12,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-pilots",
+  "a": {
+   "kind": "hybrid",
    "nodes": 283,
    "trigger": "hidden",
    "decider": "longer",
@@ -221,6 +293,42 @@
    "longer": 16,
    "threshold": 0.04,
    "glance": 116
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1347
+  },
+  "pairs": 12,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-pilots",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 485,
+   "trigger": "rule",
+   "decider": "longer",
+   "longer": 4
+  },
+  "b": {
+   "kind": "sf_nodes",
+   "nodes": 1347
+  },
+  "pairs": 12,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-pilots",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 485,
+   "trigger": "capture",
+   "decider": "longer",
+   "longer": 4
   },
   "b": {
    "kind": "sf_nodes",

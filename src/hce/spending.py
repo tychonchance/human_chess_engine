@@ -15,6 +15,8 @@ same time evenly. Signals, picked at the same number of moves in 40:
     hidden      perfect: the best move leads by a lot, and the first thought isn't it
     critical    perfect: the best move leads by a lot
     unsettled   the player's own: how lately its choice changed as it thought; no engine needed
+    rule        the manual's board rule: a check, a threat or a good capture
+    capture     some capture is legal
     random      any move
 
 The share of moves a signal picks in games differs from the share offline. So short
@@ -37,6 +39,7 @@ from . import players
 from .config import RAW, ROOT, path
 from .critical import FILE, MOVES, win
 from .thinking import OUT as POSITIONS
+from .triggers import rule_trigger
 
 GRID, JUDGE, OUT = [116 * 2 ** k for k in range(9)], 200_000, FILE.parent / "spending.jsonl"
 PLAYERS = {929: "2500", 1347: "2600", 1791: "2700"}
@@ -45,7 +48,7 @@ JOBS = ROOT / "config/jobs"
 DOUBLING = 243  # Elo for twice the nodes, between 1,000 and 3,000 on the ladder
 # Splits to play: signal, its threshold, times as long, share of the usual nodes on ordinary moves, pairs of games at 2700 and below
 SPLITS = [("hidden", 0.008, 16, 0.21, 396, 300), ("critical", 0.026, 4, 0.57, 996, 504), ("unsettled", None, 2, 0.74, 996, 504),
-          ("hidden", 0.04, 16, 0.52, 396, 300)]
+          ("hidden", 0.04, 16, 0.52, 396, 300), ("rule", None, 4, 0.36, 996, 504), ("capture", None, 4, 0.36, 996, 504)]
 
 
 def study(rows: list[dict]) -> list[dict]:
@@ -135,6 +138,8 @@ def main() -> None:
         late = np.array([max([k for k in range(1, seen + 1) if r["chosen"][k] != r["chosen"][k - 1]], default=0) for r in rows])
         jitter = np.random.default_rng(0).random(len(rows))
         signals = {"hidden": lead * [r["chosen"][0] != r["best"] for r in rows], "critical": lead, "unsettled": late + jitter, "random": jitter}
+        boards = [chess.Board(r["fen"]) for r in rows]
+        signs = {"rule": [rule_trigger(b) for b in boards], "capture": [any(map(b.is_capture, b.legal_moves)) for b in boards]}
         print(f"\n{label} ({n} nodes): signal | moves in 40 | times as long | ordinary moves get | saved in 40 moves | about Elo")
         for name, signal in signals.items():
             order = np.argsort(-signal, kind="stable")
@@ -150,6 +155,12 @@ def main() -> None:
                 longer, save, b = best
                 m, err = save.mean(), 1.96 * save.std() / len(save) ** 0.5
                 print(f"  {name:9s} | {per_game:4} | {longer:2d} | {b:.0%} | {m:+.3f} ± {err:.3f} | {m * elo:+.0f} ± {err * elo:.0f}")
+        for name, sign in signs.items():
+            for longer in (2, 4, 8):
+                b = split(n, np.mean(sign), longer)
+                save = (even - np.where(sign, loss_after(loss, b * longer), loss_after(loss, b))) * MOVES
+                m, err = save.mean(), 1.96 * save.std() / len(save) ** 0.5
+                print(f"  {name:9s} | {np.mean(sign) * MOVES:4.0f} | {longer:2d} | {b / n:.0%} | {m:+.3f} ± {err:.3f} | {m * elo:+.0f} ± {err * elo:.0f}")
 
 
 if __name__ == "__main__":

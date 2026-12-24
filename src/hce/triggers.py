@@ -9,6 +9,7 @@ hybrid player's `trigger` and `threshold` UCI options.
     oracle     critical when the judge's best candidate beats the intuition move
                by more than `threshold` in expected score; ceiling studies only
     rule       the manual's board rule, charged every move at the configured cap
+    capture    some capture is legal: the simplest check a person can make; free
     policy     the human's own sense: the top move's probability is below
                `threshold`; free (Gate 0 calibration: 0.63)
     critical   a perfect warning: the best legal move beats the second best by
@@ -116,6 +117,13 @@ class Unsettled(Trigger):
         return Decision(ctx.unsettled())
 
 
+class Capture(Trigger):
+    name = "capture"
+
+    def decide(self, ctx):
+        return Decision(any(ctx.board.is_capture(m) for m in ctx.board.legal_moves))
+
+
 class Random(Trigger):
     name = "random"
 
@@ -192,7 +200,7 @@ def rule_trigger(board: chess.Board) -> bool:
     return len(attackers) >= 3
 
 
-TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Hidden, Unsettled, Random, Policy, MaiaValue, Rule)}
+TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Hidden, Unsettled, Capture, Random, Policy, MaiaValue, Rule)}
 
 
 def make_trigger(name: str, threshold: float = 0.0) -> Trigger:
