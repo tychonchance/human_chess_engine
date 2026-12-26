@@ -96,14 +96,17 @@ Tycho, 24 December: the value of a warning is knowing when to spend time, so the
 
 - **The control beats the perfect warnings at 2700.** Captures are rarer in endgames, so the capture check mostly saves time for the middlegame, and a plan that only counts men does that better.
 - **Even spending is therefore too weak a baseline.** Nobody plays that way. A warning has to be measured on top of a sensible time plan.
-- **On top of the plan, perfect warnings still help, and help the weaker player more.** Both sides spent the same time to within 1% (996 pairs each, `python -m hce.spending rematches`):
+- **On top of the plan, perfect warnings still help.** Both sides spent the same time to within 1% (996 pairs each, `python -m hce.spending results`):
 
-  | Perfect warning | Times as long | Longer thinks a game | 2700 | 2500 |
-  | --- | --- | --- | --- | --- |
-  | Critical | 2 | 17 to 18 | +26 (13 to 38) | +43 (30 to 56) |
-  | Your first thought is wrong | 4 | 16 | +21 (10 to 33) | +61 (48 to 74) |
+  | Perfect warning | Times as long | Longer thinks a game | 2700 | 2600 | 2500 | Average |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Critical | 2 | 17 to 18 | +26 (13 to 38) | +14 (1 to 27) | +43 (30 to 56) | +28 ± 7 |
+  | Your first thought is wrong | 4 | 16 | +21 (10 to 33) | +48 (36 to 60) | +61 (48 to 74) | +43 ± 7 |
 
-  These replace four earlier matches in which one side spent 4% to 10% more time. Corrected for that, the earlier ones gave +26 and +28 at 2700, and +20 and +57 at 2500 (± 13 to 19), in line with the replays. The gap between the two ratings is clear for "your first thought is wrong" (40 ± 18) but not for critical (17 ± 18). The same two are being played at 2600 (`config/jobs/spending-2600.json`).
+  - "Your first thought is wrong" is worth more than critical, by 16 ± 10 on average.
+  - It is worth less to stronger players: 40 ± 17 less at 2700 than at 2500. Critical shows no steady trend. Neither supports the idea that stronger players gain more.
+  - At 2700 and 2500 these replace four earlier matches in which one side spent 4% to 10% more time. Corrected for that, the earlier ones gave +26 and +28 at 2700, and +20 and +57 at 2500 (± 13 to 19), in line with the replays.
+  - The gaps in the table above (perfect warnings and own sense against even spending at 2600 and 2500) were left unfinished, because even spending is too weak a baseline to learn from.
 - Two or four warnings a game are too few when time is fixed: about 10 longer thinks in 40 moves did best offline (`python -m hce.spending`).
 - Offline loss predicts Elo well across the ladder of nodes (correlation 0.99). At 2700 it also predicted the plan (+89), the capture check (+86) and the critical warning (+89) roughly right, but put the "first thought is wrong" warning at +209, where matches gave +78.
 - Real players at 2400 to 2549 spend 214 s a move with 24 or more men on the board, 98 s with 12 to 23, and 39 s below that ([accuracy and time](critical-accuracy.md)). So the plan is close to what they already do, and its gain over even spending is not something an algorithm would add.

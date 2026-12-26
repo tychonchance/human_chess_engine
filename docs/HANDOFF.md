@@ -5,7 +5,7 @@ State on 26 December 2026, branch `phase3/net`. No pull request is open for it; 
 - **Phase 2** is merged: [phase2-results.md](phase2-results.md).
 - **Phase 3 (Objective 2)** is measured: [phase3-results.md](phase3-results.md). Tycho accepts the ["No" verdict](objective2-verdict.md) conditionally and wants a paper. [Criticisms and replies](objective2-criticisms.md) propose experiments A to D, whose schedule waits for Tycho.
 - **Critical positions** come before Phase 4 ([ADR 0006](adr/0006-critical-positions-before-phase-4.md)). They are judged by Elo at equal total time ([ADR 0007](adr/0007-a-200-elo-threshold.md)), and by accuracy and time to calculate ([ADR 0008](adr/0008-accuracy-and-time-measures.md)).
-  - [Match results](critical-results.md): perfect warnings on top of a sensible time plan add 43 to 61 Elo at 2500 and 21 to 26 at 2700. The same matches at 2600 are playing: `config/jobs/spending-2600.json`.
+  - [Match results](critical-results.md): on top of a sensible time plan, a perfect "your first thought is wrong" warning adds 61, 48 and 21 Elo at 2500, 2600 and 2700, and a perfect critical warning 43, 14 and 26. Nothing is playing now.
   - [Accuracy and time on real games](critical-accuracy.md): players rarely go wrong in positions with only one good move, so the target may need to change. That question is with Tycho.
 - **Phase 4 has not started.** It needs Tycho's go-ahead.
 
