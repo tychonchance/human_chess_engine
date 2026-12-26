@@ -3,6 +3,8 @@
     python -m hce.spending            # needs data/critical/thinking.jsonl; 10 to 20 minutes the first time, kept
     python -m hce.spending pilots     # writes config/jobs/spending-pilots.json: the splits worth playing
     python -m hce.spending matches    # after the pilots: config/jobs/spending.json, at equal time
+    python -m hce.spending rematches  # config/jobs/spending-rematches.json: matches on top of the plan again, where
+                                      # one side turned out to spend over 3% more, with that put right
     python -m hce.spending results    # the matches, from the raw logs
 
 A Stockfish limited by nodes stands in for the player, and nodes stand in for time. In
@@ -121,11 +123,24 @@ def write_jobs(main_run: bool) -> None:
     (JOBS / f"spending{'' if main_run else '-pilots'}.json").write_text(json.dumps(jobs, indent=1) + "\n")
 
 
+def write_rematches() -> None:
+    jobs = []
+    for job in json.loads((JOBS / "spending.json").read_text())[-2 * len(ON_TOP):]:
+        a, b, match = job["a"], dict(job["b"]), f"{players.name(job['a'])}__vs__{players.name(job['b'])}"
+        if len(glob.glob(f"{RAW}/spending/{match}/chunk_*.pgn")) * job["pairs_per_chunk"] < job["pairs"]:
+            continue  # not finished
+        ratio = spent("spending", a, match)[0] / spent("spending", b, match)[0]
+        if abs(ratio - 1) > 0.03:
+            b["nodes"] = round(b["nodes"] * ratio)
+            jobs.append(job | {"run": "spending-rematches", "b": b, "pairs": 996})
+    (JOBS / "spending-rematches.json").write_text(json.dumps(jobs, indent=1) + "\n")
+
+
 def results() -> None:
     from .matches import MatchSpec
     from .sprt import pair_scores
     print("split | against | score | Elo | at exactly equal time | pairs | nodes a move | longer thinks a game")
-    for job in json.loads((JOBS / "spending.json").read_text()):
+    for job in [j for f in ("spending.json", "spending-rematches.json") if (JOBS / f).exists() for j in json.loads((JOBS / f).read_text())]:
         m = MatchSpec(**{k: v for k, v in job.items() if k not in ("type", "chunks")})
         name = players.name(m.a)
         if not (s := np.array(pair_scores(sorted(m.dir.glob("chunk_*.pgn")), name))).size:
@@ -139,7 +154,7 @@ def results() -> None:
 
 def main() -> None:
     if len(sys.argv) > 1:
-        return results() if sys.argv[1] == "results" else write_jobs(sys.argv[1] == "matches")
+        return {"results": results, "rematches": write_rematches}.get(sys.argv[1], lambda: write_jobs(sys.argv[1] == "matches"))()
     if not OUT.exists():
         rows = [r for r in map(json.loads, POSITIONS.read_text().splitlines()) if r["from"] == "anywhere"]
         with Pool(4) as pool:
