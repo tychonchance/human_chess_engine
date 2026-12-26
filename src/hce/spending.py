@@ -5,6 +5,8 @@
     python -m hce.spending matches    # after the pilots: config/jobs/spending.json, at equal time
     python -m hce.spending rematches  # config/jobs/spending-rematches.json: matches on top of the plan again, where
                                       # one side turned out to spend over 3% more, with that put right
+                                      # (config/jobs/spending-2600.json: the same at 2600, by hand, with
+                                      # nodes in between those of the 2500 and 2700 rematches)
     python -m hce.spending results    # the matches, from the raw logs
 
 A Stockfish limited by nodes stands in for the player, and nodes stand in for time. In
@@ -140,7 +142,7 @@ def results() -> None:
     from .matches import MatchSpec
     from .sprt import pair_scores
     print("split | against | score | Elo | at exactly equal time | pairs | nodes a move | longer thinks a game")
-    for job in [j for f in ("spending.json", "spending-rematches.json") if (JOBS / f).exists() for j in json.loads((JOBS / f).read_text())]:
+    for job in [j for f in ("spending.json", "spending-rematches.json", "spending-2600.json") if (JOBS / f).exists() for j in json.loads((JOBS / f).read_text())]:
         m = MatchSpec(**{k: v for k, v in job.items() if k not in ("type", "chunks")})
         name = players.name(m.a)
         if not (s := np.array(pair_scores(sorted(m.dir.glob("chunk_*.pgn")), name))).size:

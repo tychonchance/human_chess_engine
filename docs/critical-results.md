@@ -96,7 +96,14 @@ Tycho, 24 December: the value of a warning is knowing when to spend time, so the
 
 - **The control beats the perfect warnings at 2700.** Captures are rarer in endgames, so the capture check mostly saves time for the middlegame, and a plan that only counts men does that better.
 - **Even spending is therefore too weak a baseline.** Nobody plays that way. A warning has to be measured on top of a sensible time plan.
-- **On top of the plan,** at 2700, with both sides spending the same time to within 1%, a perfect critical warning (twice as long, 18 a game) adds 26 (13 to 38, 996 pairs), and a perfect "your first thought is wrong" warning (4 times as long, 17 a game) adds 21 (10 to 33, 996 pairs). At 2500 the same two warnings add about 20 ± 19 and 57 ± 18 after correcting for time (504 pairs each); both are being replayed with the time put right. The 2700 figures replace two earlier matches in which one side spent 5% to 10% more time (`python -m hce.spending rematches`).
+- **On top of the plan, perfect warnings still help, and help the weaker player more.** Both sides spent the same time to within 1% (996 pairs each, `python -m hce.spending rematches`):
+
+  | Perfect warning | Times as long | Longer thinks a game | 2700 | 2500 |
+  | --- | --- | --- | --- | --- |
+  | Critical | 2 | 17 to 18 | +26 (13 to 38) | +43 (30 to 56) |
+  | Your first thought is wrong | 4 | 16 | +21 (10 to 33) | +61 (48 to 74) |
+
+  These replace four earlier matches in which one side spent 4% to 10% more time. Corrected for that, the earlier ones gave +26 and +28 at 2700, and +20 and +57 at 2500 (± 13 to 19), in line with the replays. The gap between the two ratings is clear for "your first thought is wrong" (40 ± 18) but not for critical (17 ± 18). The same two are being played at 2600 (`config/jobs/spending-2600.json`).
 - Two or four warnings a game are too few when time is fixed: about 10 longer thinks in 40 moves did best offline (`python -m hce.spending`).
 - Offline loss predicts Elo well across the ladder of nodes (correlation 0.99). At 2700 it also predicted the plan (+89), the capture check (+86) and the critical warning (+89) roughly right, but put the "first thought is wrong" warning at +209, where matches gave +78.
 - Real players at 2400 to 2549 spend 214 s a move with 24 or more men on the board, 98 s with 12 to 23, and 39 s below that ([accuracy and time](critical-accuracy.md)). So the plan is close to what they already do, and its gain over even spending is not something an algorithm would add.
