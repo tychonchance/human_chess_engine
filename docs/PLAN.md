@@ -53,7 +53,7 @@ Objective 2 has to separate two kinds of weakness in this design:
 
 ## Unit of account: Elo added per hour of calculation
 
-**Worth learning:** an algorithm is recommended to a player only if it adds at least 200 Elo ([ADR 0007](adr/0007-a-200-elo-threshold.md), measured against the same player unaided, and not counting what players already do). The critical-moment algorithm is exempt: it is judged by what it adds at equal thinking time.
+**Worth learning:** an algorithm is recommended to a player only if it adds at least 200 Elo ([ADR 0007](adr/0007-a-200-elo-threshold.md), measured against the same player unaided, and not counting what players already do). The critical-moment algorithm is exempt: it is judged by what it adds at equal thinking time, by its accuracy, and by the time it takes to calculate, a move and over games of 20, 30, 40 and 60 moves ([ADR 0008](adr/0008-accuracy-and-time-measures.md)).
 
 Every design is judged by how much it lifts the simulated 1500 player, against the human time it costs per game. This turns the brief's guiding principle into something a match can test.
 

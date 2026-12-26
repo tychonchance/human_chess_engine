@@ -33,18 +33,23 @@ def win(cp) -> np.ndarray:
 
 
 def label(roots) -> list[tuple]:
-    """(best score, second best, legal moves, whether the best move captures) per position."""
+    """(best score, second best, legal moves, whether the best move captures) per packed position."""
+    return [r[:4] for r in leads([board_of(row) for row in roots])]
+
+
+def leads(boards) -> list[tuple]:
+    """The same per board, and the best move."""
     p = subprocess.Popen([str(path("stockfish"))], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
     p.stdin.write("setoption name MultiPV value 2\n")
     out = []
-    for row in roots:
-        b, got = board_of(row), {}
+    for b in boards:
+        got = {}
         p.stdin.write(f"position fen {b.fen()}\ngo nodes {NODES}\n")
         p.stdin.flush()
         while not (line := p.stdout.readline()).startswith("bestmove"):
             if m := re.search(r"multipv (\d) score (cp|mate) (-?\d+).* pv (\S+)", line):
                 got[int(m[1])] = (int(m[3]) if m[2] == "cp" else 3000 if int(m[3]) > 0 else -3000, m[4])
-        out.append((got[1][0], got.get(2, got[1])[0], b.legal_moves.count(), b.is_capture(chess.Move.from_uci(got[1][1]))))
+        out.append((got[1][0], got.get(2, got[1])[0], b.legal_moves.count(), b.is_capture(chess.Move.from_uci(got[1][1])), got[1][1]))
     p.stdin.write("quit\n")
     p.stdin.flush()
     return out

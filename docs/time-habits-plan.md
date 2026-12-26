@@ -1,10 +1,10 @@
-# Draft: how strong players already spend their time
+# How strong players already spend their time
 
-Status: draft of 25 December 2026, waiting for Tycho's answer. Nothing has been downloaded.
+Status: agreed by Tycho on 26 December 2026. The November file is downloaded (SHA-256 checked) and in `data/broadcast/raw`.
 
 **Why.** At equal total time, thinking longer while 12 or more men are on the board beats a perfect critical warning ([results](critical-results.md)). Strong players probably already do something like that. A critical-moment algorithm is only worth learning if it beats their habits, so the habits should be the baseline instead of even spending.
 
-**Scope.** This uses only games that are already published. No volunteers, no contact with players, and only averages by rating group are kept, without names. Tycho said on 24 December that we won't measure with real people at this stage. If that covers published games too, this plan is dropped.
+**Scope.** This uses only games that are already published. No volunteers, and no contact with players. Players are numbered, not named, and only averages by rating group and the spread between players are reported.
 
 ## Source
 
@@ -15,7 +15,7 @@ Status: draft of 25 December 2026, waiting for Tycho's answer. Nothing has been 
 | `lichess_db_broadcast_2026-11.pgn.zst` | 23.1 MB | 36,537 |
 | `lichess_db_broadcast_2026-10.pgn.zst`, if more are needed | 22.6 MB | 35,430 |
 
-Not yet confirmed: what share of the games have a clock time on every move, and ratings and time controls in their headers. The first file settles that.
+Usable from the November file: 7,418 classical games with 655,227 moves by 4,305 players. The rest are mostly faster games, or lack a rating, an increment in the header, or a clock time.
 
 ## Steps
 

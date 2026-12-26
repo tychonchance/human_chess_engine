@@ -27,8 +27,13 @@ EACH, ASK, ODDS = 3000, FILE.with_name("odds.in"), FILE.with_name("odds.jsonl")
 
 
 def ask(boards, ratings) -> None:
-    ASK.write_text("".join(json.dumps({"fen": b.fen(), "moves": [], "elo": s}) + "\n" for b, e in zip(boards, ratings) for s in SETTINGS[e]))
-    subprocess.run([sys.executable, str(ROOT / "agpl/maia_policy/maia_policy_batch.py"), str(ASK), str(ODDS), "--",
+    ask_maia([(b.fen(), s) for b, e in zip(boards, ratings) for s in SETTINGS[e]], ASK, ODDS)
+
+
+def ask_maia(positions, asked, odds) -> None:
+    """Maia-3's likeliest moves for each (position, rating), one line each in the file `odds`."""
+    asked.write_text("".join(json.dumps({"fen": fen, "moves": [], "elo": s}) + "\n" for fen, s in positions))
+    subprocess.run([sys.executable, str(ROOT / "agpl/maia_policy/maia_policy_batch.py"), str(asked), str(odds), "--",
                     *players.maia_command(players.maia(1500) | {"device": "mps"}, 1)[1:]], check=True)
 
 

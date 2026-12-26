@@ -37,6 +37,12 @@ _Avoid_: detector, classifier
 A position where the best legal move beats the second best by a set margin in expected score, whoever is playing. Unlike a **Critical move**, it doesn't depend on what the player does or feels.
 _Avoid_: critical moment
 
+**Hidden critical position**:
+A **Critical position** where a player of that rating would probably not find the best move. It leaves out recaptures and other moves that everyone sees.
+
+**Danger sense**:
+How well a player, unaided, notices **Critical positions**. It varies between players, and decides how much a warning is worth to each.
+
 **Max Calculation**:
 The hand-executed procedure that compares the **Candidates** on a **Critical move**, by building a small tree and scoring its leaves with the **Evaluator**.
 _Avoid_: search, Max Calc
