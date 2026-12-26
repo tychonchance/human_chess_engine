@@ -96,7 +96,7 @@ Tycho, 24 December: the value of a warning is knowing when to spend time, so the
 
 - **The control beats the perfect warnings at 2700.** Captures are rarer in endgames, so the capture check mostly saves time for the middlegame, and a plan that only counts men does that better.
 - **Even spending is therefore too weak a baseline.** Nobody plays that way. A warning has to be measured on top of a sensible time plan.
-- **On top of the plan,** at 2700, a perfect "your first thought is wrong" warning (4 times as long, 17 a game) adds about 28 ± 18 (504 pairs). The perfect critical warning is still to be played.
+- **On top of the plan,** at 2700, a perfect "your first thought is wrong" warning (4 times as long, 17 a game) adds about 28 ± 18 (504 pairs), and a perfect critical warning (twice as long, 18 a game) about 26 ± 13 (996 pairs). In both matches one side spent 5% to 10% more time than the other, and correcting for that moves the result by as much as the gain itself, so both are being replayed with the time put right (`python -m hce.spending rematches`). The critical warning's replay stands at +24 ± 14 after 816 of 996 pairs, with the two sides' time equal.
 - Two or four warnings a game are too few when time is fixed: about 10 longer thinks in 40 moves did best offline (`python -m hce.spending`).
 - Offline loss predicts Elo well across the ladder of nodes (correlation 0.99). At 2700 it also predicted the plan (+89), the capture check (+86) and the critical warning (+89) roughly right, but put the "first thought is wrong" warning at +209, where matches gave +78.
 - A person's endgames differ from Stockfish's, which needs few nodes there. The size of the plan's gain won't carry over to people.
