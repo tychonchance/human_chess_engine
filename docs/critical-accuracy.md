@@ -109,7 +109,7 @@ The warning doubles the thinking time on the moves it picks, on top of the 12-ma
 | 2700 | +7 (-5 to 19) | +4 |
 
 - At 2500 this is the first check a person could do that gains on top of a sensible time plan. At 2700 no gain is shown.
-- **The time the check itself takes is not charged.** 13 s a move is about 9 of the 91 minutes that players used for 40 moves. At Stockfish's exchange rate (243 Elo for twice the time) that costs about 35 Elo, more than the gain. A person's exchange rate is unknown.
+- **The time the check itself takes is not charged.** 13 s a move is about 9 of the 91 minutes that players used for 40 moves. At Stockfish's exchange rate (243 Elo for twice the time) that costs about 35 Elo, more than the gain, and [matches confirm it](#does-a-check-earn-back-the-time-it-takes-28-december).
 
 ## Other algorithms, and Max's network with a new target
 
@@ -136,13 +136,38 @@ Tycho, 28 December: try a small network trained on Stockfish's evaluations, whic
 - **Only before quick moves:** half of moves are played faster than usual, and hold 30% of costly mistakes. Checking only those halves the time (4 minutes a game for the attack count) and keeps the accuracy (65%), but can catch at most those 30%.
 - Nothing passes 71%, even with the player's own sense. Much of what makes a player go wrong is not on the board.
 
+## Does a check earn back the time it takes? (28 December)
+
+No. Each check was played again on top of the time plan, now charged its own time. Real players spend 136 s on a move, so a check of 13 s leaves 90% of the thinking, and the opponent, who uses the plan alone, keeps all of it (504 pairs each, `config/jobs/spending-charged.json`, `python -m hce.spending results`).
+
+| Check | Seconds a move | 2500, time charged | 2700, time charged | Without the charge, 2500 | 2700 |
+| --- | --- | --- | --- | --- | --- |
+| Attack count | 13 | -27 (-46 to -9) | -38 (-55 to -22) | +16 ± 11 | +2 ± 10 |
+| Up to 6 yes/no questions | 20 | -30 (-49 to -12) | -37 (-53 to -21) | +21 ± 19 | +21 ± 17 |
+| Network, 2 units | 47 | -135 (-156 to -115) | -137 (-155 to -119) | +6 ± 20 | +2 ± 18 |
+
+"Without the charge" adds back 243 Elo for each doubling of time; for the attack count it includes the earlier matches. The players have no clock, so the questions leave out the one about time left (65% accuracy) and the attack count its rule for time trouble.
+
+- **All three lose Elo once their own time counts.** The 2-unit network is the most accurate of the three on people's mistakes and gains the least here, so accuracy on people doesn't carry over neatly to Stockfish players.
+- **The budget is tiny.** A check breaks even at the time whose loss equals its gain:
+
+| Warning | Gain without the charge | Most it may take |
+| --- | --- | --- |
+| Up to 6 questions | +21 | 8 s a move |
+| Attack count at 2500 | +16 | 6 s |
+| Perfect "your first thought is wrong", 2500 | +61 | 22 s |
+| The same, 2600 | +48 | 17 s |
+| The same, 2700 | +21 | 8 s |
+
+- **Even a perfect warning must take under about 8 to 22 s a move.** A real one, right far less often, must take a few seconds.
+- The limit depends on how fast thinking time turns into Elo. If people gain less than Stockfish does, both the cost and the gain shrink, because the gain also comes from extra time. So the budget should be roughly right for people, but that is an argument, not a measurement.
+- A player who already counts attacks while thinking pays less than the full charge.
+
 ### Still to try
 
-1. **Charge each check its own time in matches,** then play the 6 questions and the 2-unit network.
+1. **Checks that take 6 s or less:** keeping the attack count up to date instead of recounting, looking only at level material and time left, or "two moves seem equally good" (with Maia-3's odds: 60% ± 2.5% alone, 65% with own sense).
 2. **Practise with the network away from the board.** A player guesses the danger, then sees the 4-4 network's answer. If their own sense improves, it costs no time in a game. This needs real people.
-3. **A network for one player,** trained on that player's own mistakes. It needs several hundred of their games.
-4. **Update the attack count each move** instead of counting afresh, which might halve its time.
-5. **Two moves that seem equally good** as the warning. Simulated with Maia-3's odds, it scored 60% ± 2.5% alone and 65% with own sense, at almost no cost.
+3. **A network for one player,** trained on that player's own mistakes. It needs several hundred of their games, and would also have to be used away from the board.
 
 ## Do stronger players use a warning better?
 
