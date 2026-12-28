@@ -104,7 +104,7 @@ Tycho, 24 December: the value of a warning is knowing when to spend time, so the
   | Your first thought is wrong | 4 | 16 | +21 (10 to 33) | +48 (36 to 60) | +61 (48 to 74) | +43 ± 7 |
 
   - "Your first thought is wrong" is worth more than critical, by 16 ± 10 on average.
-  - It is worth less to stronger players: 40 ± 17 less at 2700 than at 2500. Critical shows no steady trend. Neither supports the idea that stronger players gain more.
+  - It is worth less to stronger players: 40 ± 17 less at 2700 than at 2500. Critical shows no steady trend. Neither shows stronger players gaining more in Elo, but they do [put more of their mistakes right](critical-accuracy.md#do-stronger-players-use-a-warning-better) once warned, and have fewer to start with.
   - At 2700 and 2500 these replace four earlier matches in which one side spent 4% to 10% more time. Corrected for that, the earlier ones gave +26 and +28 at 2700, and +20 and +57 at 2500 (± 13 to 19), in line with the replays.
   - The gaps in the table above (perfect warnings and own sense against even spending at 2600 and 2500) were left unfinished, because even spending is too weak a baseline to learn from.
 - Two or four warnings a game are too few when time is fixed: about 10 longer thinks in 40 moves did best offline (`python -m hce.spending`).

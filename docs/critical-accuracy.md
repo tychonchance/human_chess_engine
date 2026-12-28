@@ -1,6 +1,6 @@
 # How accurate are checks for critical positions, and how long do they take?
 
-Measured on 26 December 2026. Measures: [ADR 0008](adr/0008-accuracy-and-time-measures.md). Everything here regenerates with `python -I -m hce.habits` and `python -I -m hce.accuracy`.
+Measured on 26 December 2026. Measures: [ADR 0008](adr/0008-accuracy-and-time-measures.md). Everything here regenerates with `python -I -m hce.habits`, `python -I -m hce.accuracy` and, for the parts of 28 December, `python -I -m hce.forcing`.
 
 ## The games
 
@@ -63,6 +63,53 @@ Average over every move of real games within two moves of each length. The steps
 | Points, short | 17 | 6 (3 to 8) | 8 (4 to 13) | 11 (6 to 17) | 17 (8 to 26) |
 | Points, long | 35 to 37 | 12 (6 to 18) | 18 (9 to 27) | 24 (12 to 37) | 35 (18 to 53) |
 | Time a player really used | | 54 | 78 | 91 | 106 |
+
+## Forced and not forced (28 December)
+
+Tycho asked for critical positions where the moves are not forced. The usual definitions: a **forcing move** is a check, a capture or a threat, which leaves the opponent few sensible replies ([Chess Tactics](https://www.chesstactics.org/introductory-matters/the-elements-of-tactics_a-primer/the-forcing-move/1_3_3_1.html)), and a **forced move** is one that has to answer a threat ([Chess.com](https://www.chess.com/terms/forced-move-chess)). Sources differ on which threats count. Here they are threats to mate, or to win a man that is undefended or worth more than its attacker. "Forced" means that the opponent's last move was forcing (`python -I -m hce.forcing`).
+
+| Position | In 40 moves | Median time | Played the best move | Made a costly mistake | Share of all costly mistakes |
+| --- | --- | --- | --- | --- | --- |
+| Any | 40 | 54 s | 53% | 4.3% | 100% |
+| Best move leads by 0.10, forced, and the answer is forcing too (recaptures) | 2.9 | 8 s | 97% | 2.6% | 4% |
+| Leads by 0.10, forced, quiet answer | 0.8 | 22 s | 89% | 8.6% | 4% |
+| **Leads by 0.10, not forced, forcing answer** | 0.7 | 46 s | 83% | 12.5% | 5% |
+| **Leads by 0.10, not forced, quiet answer** | 0.4 | 36 s | 81% | 14.2% | 3% |
+
+- **Critical positions that are not forced are dangerous but rare.** Players go wrong in about 13% of them, three times the usual rate, but there is only about one in a game and they hold 8% of costly mistakes.
+- So this and "where a player is likely to go wrong" are different targets. The second covers far more.
+
+## The attack count: a better check
+
+About 40 combinations of things a person can see were compared on 513,312 real moves. Whether material is level, and how many men attack each other, carry most of the signal. King safety, threats and forced moves add little.
+
+> If material is within 2 points, count every attack of a man on an enemy man, both sides. **6 or more is a warning.** With under 2 minutes a move left, 3 or more is.
+
+| Check | Accuracy at real costly mistakes | Of 10 flags in 40 moves: share of mistakes caught | Seconds a move | 20 moves | 30 | 40 | 60 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Points, short (above) | 60% | 35% | 17 | 6 min | 8 | 11 | 17 |
+| **Attack count**, ranked by points | 64% | 41% | 13 | 4 min (2 to 7) | 7 (3 to 10) | 9 (4 to 13) | 12 (6 to 18) |
+| The player's own sense | 64% | 40% | | | | | |
+| **Own sense and attack count** | 68% | 47% | 13 | 4 | 7 | 9 | 12 |
+
+- Margins are ± 0.4 points. For the ranking, level material counts 10 and little time 3. As the plain yes or no rule above, it warns on 17 of 40 moves, catches 62% of mistakes, and scores 60%.
+- It works about equally at every rating (63% to 65%). The best 2550+ players' own sense is better (67% ± 3%), and the two together reach 70% ± 3%.
+- It is no good at finding quiet, unforced critical positions (54% ± 5%), and fair at all unforced ones (59% ± 3%).
+- Every check still has many false alarms: about 9 in 10 flags fall on moves the player would get right.
+- The size of the thresholds was chosen on the same games. A second month of games would be a cleaner test.
+- Knowing Stockfish's evaluation would reach 73% ± 2% by itself on 13,407 of the positions, because mistakes gather where one side is better but not yet winning. With a typical error of one pawn it falls to 61%, so a person would need to judge positions to about half a pawn.
+
+## Do stronger players use a warning better?
+
+Tycho, 28 December: a 2700 player misses fewer critical positions, but once told, is more likely to find a difficult move. Stockfish's choices after different amounts of thinking, in 4,000 positions, support both halves (`python -I -m hce.forcing stronger`):
+
+| Player | Own choices losing 0.05 or more, in 40 moves | Share of that loss won back with 4 times the thinking |
+| --- | --- | --- |
+| 2500 | 3.7 | 62% |
+| 2600 | 3.3 | 60% |
+| 2700 | 3.0 | 68% |
+
+The 2700 player wins back 0 to 13 points more than the 2500 player (95%), and 2600 does not fall between them, so the second half is likely but not certain. Fewer chances and better use nearly cancel out: the total saved is 0.27 and 0.24 points in 40 moves. In [the matches](critical-results.md) the "first thought is wrong" warning also fired where the 2700 player would have seen the move anyway, which understates its value to them. These are Stockfish players, which don't find moves counter-intuitive the way people do.
 
 ## Does it depend on the player?
 

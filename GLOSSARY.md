@@ -17,7 +17,10 @@ One of the 2–3 moves the **Human** proposes by intuition in a position; the al
 _Avoid_: option, proposal
 
 **Forcing move**:
-A check, capture or promotion, which may be added to the **Candidates** because a human can list them quickly.
+A check, capture or promotion, which may be added to the **Candidates** because a human can list them quickly. When judging whether a position is forced, new threats to win a man or to mate count too, as in ordinary chess usage.
+
+**Forced position**:
+A position where the opponent's last move was a check, a capture or a new threat, so the player has to answer it.
 
 **Hybrid player**:
 The **Human** (or **Intuition model**) together with the **Trigger** and **Max Calculation**, playing as one.
@@ -42,6 +45,9 @@ A **Critical position** where a player of that rating would probably not find th
 
 **Danger sense**:
 How well a player, unaided, notices **Critical positions**. It varies between players, and decides how much a warning is worth to each.
+
+**Attack count**:
+The number of attacks of a man on an enemy man, both sides together. When material is level, a high count warns that the player is likely to go wrong.
 
 **Max Calculation**:
 The hand-executed procedure that compares the **Candidates** on a **Critical move**, by building a small tree and scoring its leaves with the **Evaluator**.
