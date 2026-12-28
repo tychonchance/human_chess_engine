@@ -1,0 +1,50 @@
+[
+ {
+  "type": "match",
+  "run": "spending-attacks-pilot",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 516,
+   "trigger": "attacks",
+   "decider": "longer",
+   "longer": 2,
+   "threshold": 6,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 679,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 24,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-attacks-pilot",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 268,
+   "trigger": "attacks",
+   "decider": "longer",
+   "longer": 2,
+   "threshold": 6,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 351,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 24,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ }
+]

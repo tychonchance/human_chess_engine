@@ -29,10 +29,10 @@ from .accuracy import LEAD, LENGTHS, MOVES, NEAR, accuracy, crossed, labelled, l
 from .config import costs_cfg
 from .data import _save
 from .habits import BANDS, COSTLY, DIR, LABELS, ODDS, load, lost, pace, sample
-from .triggers import VALUE, _under_threat
+from .triggers import LEVEL, _under_threat, attack_count
 
 WIDE, READ = 0.10, DIR / "attacks.npz"
-LEVEL, MANY, FEW, SHORT = 2, 6, 3, 120  # points, attacks, attacks, seconds a move
+MANY, FEW, SHORT = 6, 3, 120  # attacks, attacks, seconds a move
 
 
 def threats(b: chess.Board, by: bool) -> set[int]:
@@ -73,10 +73,7 @@ def flags(row: tuple[str, str, str, str]) -> tuple[bool, bool]:
 
 
 def attacks(fen: bytes) -> tuple[int, int]:
-    """Attacks of a man on an enemy man, both sides, and how far apart the sides are in points."""
-    b, worth = chess.Board(fen.decode()), dict(zip(chess.PIECE_TYPES, (1, 3, 3, 5, 9, 0)))
-    points = sum(worth[p.piece_type] * (1 if p.color else -1) for p in b.piece_map().values())
-    return sum(len(b.attackers(not c, s)) for c in chess.COLORS for s in chess.SquareSet(b.occupied_co[c])), abs(points)
+    return attack_count(chess.Board(fen.decode()))
 
 
 def read(workers: int) -> None:

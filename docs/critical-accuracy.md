@@ -95,6 +95,7 @@ About 40 combinations of things a person can see were compared on 513,312 real m
 - Margins are ± 0.4 points. For the ranking, level material counts 10 and little time 3. As the plain yes or no rule above, it warns on 17 of 40 moves, catches 62% of mistakes, and scores 60%.
 - It works about equally at every rating (63% to 65%). The best 2550+ players' own sense is better (67% ± 3%), and the two together reach 70% ± 3%.
 - It is no good at finding quiet, unforced critical positions (54% ± 5%), and fair at all unforced ones (59% ± 3%).
+- Next, it is played as the warning on top of the time plan (`config/jobs/spending-attacks.json`).
 - Every check still has many false alarms: about 9 in 10 flags fall on moves the player would get right.
 - The size of the thresholds was chosen on the same games. A second month of games would be a cleaner test.
 - Knowing Stockfish's evaluation would reach 73% ± 2% by itself on 13,407 of the positions, because mistakes gather where one side is better but not yet winning. With a typical error of one pawn it falls to 61%, so a person would need to judge positions to about half a pawn.

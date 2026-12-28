@@ -12,6 +12,8 @@ hybrid player's `trigger` and `threshold` UCI options.
     capture    some capture is legal: the simplest check a person can make; free
     men        at least `threshold` men are on the board: the stage of the game alone,
                a control for checks that mostly fire before the endgame; free
+    attacks    the attack count: material is within 2 points, and at least `threshold` men
+               are attacked, counting each attacker, on both sides (hce.forcing); free
     policy     the human's own sense: the top move's probability is below
                `threshold`; free (Gate 0 calibration: 0.63)
     critical   a perfect warning: the best legal move beats the second best by
@@ -133,6 +135,14 @@ class Men(Trigger):
         return Decision(chess.popcount(ctx.board.occupied) >= self.threshold)
 
 
+class Attacks(Trigger):
+    name = "attacks"
+
+    def decide(self, ctx):
+        count, apart = attack_count(ctx.board)
+        return Decision(apart <= LEVEL and count >= self.threshold)
+
+
 class Random(Trigger):
     name = "random"
 
@@ -163,6 +173,15 @@ class Rule(Trigger):
 
 
 VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
+
+
+LEVEL = 2  # points: material is level up to this
+
+
+def attack_count(board: chess.Board) -> tuple[int, int]:
+    """Attacks of a man on an enemy man, both sides, and how far apart the sides are in points."""
+    points = sum((VALUE[p.piece_type] % 100) * (1 if p.color else -1) for p in board.piece_map().values())
+    return sum(len(board.attackers(not c, s)) for c in chess.COLORS for s in chess.SquareSet(board.occupied_co[c])), abs(points)
 
 
 def _under_threat(board: chess.Board, sq: int) -> bool:
@@ -209,7 +228,7 @@ def rule_trigger(board: chess.Board) -> bool:
     return len(attackers) >= 3
 
 
-TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Hidden, Unsettled, Capture, Men, Random, Policy, MaiaValue, Rule)}
+TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Hidden, Unsettled, Capture, Men, Attacks, Random, Policy, MaiaValue, Rule)}
 
 
 def make_trigger(name: str, threshold: float = 0.0) -> Trigger:
