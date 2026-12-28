@@ -168,6 +168,57 @@ For Stockfish players, no. For people, unknown: Tycho decided on 28 December tha
 2. **Practise with the network away from the board.** A player guesses the danger, then sees the 4-4 network's answer. If their own sense improves, it costs no time in a game. This needs real people.
 3. **A network for one player,** trained on that player's own mistakes. It needs several hundred of their games, and would also have to be used away from the board.
 
+## How large must a network be to spot 95% of critical positions? (29 December)
+
+Larger than anything trained here, and far beyond a person. Tycho asked for the smallest network that identifies critical positions with 95% accuracy. A position is critical here when Stockfish's best move leads its second best by 0.20 or more in expected score: 1 position in 16, or about 2.5 in 40 moves. "Never critical" would be right 94% of the time, so 95% here means catching 95% of the critical positions and also being right about 95% of the ordinary ones.
+
+The networks learnt from 3.6 million Lichess positions with Stockfish's 5,000-node scores, and were tested on 15,000 positions of real classical games (953 critical) labelled with 60,000 nodes (`src/hce/spotter.py`). "Both right" is the share of critical and of ordinary positions judged correctly, at the threshold where the two are equal. Its 95% margin is about ±1.3 points.
+
+| Network | Numbers to memorise | Both right | Ordinary positions flagged when 95% of critical ones are caught | Multiplications for one position | By hand, for one position |
+| --- | --- | --- | --- | --- | --- |
+| 2 units | 1,555 | 71% | 85% | 50 | 5 minutes |
+| 4-4 | 3,127 | 72% | 74% | 107 | 11 minutes |
+| Max's 16-16 | 12,691 | 73% | 68% | 520 | 52 minutes |
+| 256-32 | 206,211 | 73% | 66% | 8,158 | 14 hours |
+| Sliding, one block used 6 times | 10,211 | 79% | 51% | 729,000 | 51 days |
+| Sliding, 32 channels, 4 blocks | 115,659 | 81% | 48% | 1.7 million | 4 months |
+| Sliding, 64 channels, 6 blocks | 493,707 | 82% | 44% | 9.2 million | 21 months |
+| Sliding, 128 channels, 8 blocks | 2,429,963 | **83%** | 41% | 42 million | 8 years |
+
+Hand times are non-stop, for a position worked out from nothing, with one multiplication and one addition of 3 s each for every input that isn't zero. Updating only what a move changes makes the first four several times faster. The sliding networks use the same small pattern detectors all over the board and are also told how many men attack each square. Training the small networks with other settings moved them by 2 points or less, apart from 2 units and 4-4 with attack counts, which are unreliable and are left out here.
+
+The same test for others:
+
+| Judge | Both right | Ordinary positions flagged when 95% of critical ones are caught |
+| --- | --- | --- |
+| Strong players, by how fast they moved | 72% | 71% |
+| Maia-3, by how sure it is of one move | 78% | 66% |
+| Stockfish searching 50 positions | 83% | 53% |
+| Stockfish searching 1,000 positions | 86% | 49% |
+| Stockfish searching 5,000 positions | 93% | 14% |
+| Stockfish searching 20,000 positions | **96%** | 2% |
+
+- **No network reached 95%,** so its minimum size isn't known. Every network here, up to 2.4 million numbers, falls short with 3.6 million positions to learn from.
+- **A rough guess is 7 billion numbers** (2 to 160 billion), learning from some 10 billion positions. It carries the trend of 13 sliding networks on to 95% (`python -m hce.spotter size`), over a thousand times beyond the largest one. It isn't a proven lower bound: a better design could need far fewer. Growing the network without more positions would hardly help.
+- **Looking ahead is what works.** Stockfish passes 95% by searching between 5,000 and 20,000 positions, each scored by a network of about 90 million numbers.
+- **The arithmetic is further out of reach than the memory.** The most digits of pi anyone has recited is [70,000](https://guinnessworldrecords.com/world-records/most-pi-places-memorised), so 10,000 to 25,000 numbers of two or three digits are near the limit of memory. That is enough for 79%, but at 51 days a position.
+- **What a person could work out during a game stops at about 71% to 73%,** no better than what strong players' own pace already shows (72%).
+
+### Critical positions that are not forced
+
+Forced means that the opponent's last move was a check, capture, promotion or new threat. In 86% of critical positions it was, and there the best move is often plain. Strong players played the best move in 97.6% of all critical positions, taking 7 s at the median, against 50% and 59 s in ordinary ones. Unforced critical positions come up 0.36 times in 40 moves; there they found the best move 92.6% of the time and took 20 s.
+
+They are also harder to spot: 78% both right for the largest network, 68% for Max's 16-16, 66% for strong players' own pace and for Maia-3, and 96% for Stockfish searching 20,000 positions. Only 135 were tested, so these figures are good to about ±4 points.
+
+So positions that are critical by this definition are mostly not the ones where strong players go wrong. A warning is worth more where a player's first thought is wrong, as in [the matches](critical-results.md).
+
+### Limits of this test
+
+- A different definition of critical would give different figures. Leaving out positions with a lead between 0.10 and 0.20, where Stockfish often changes its mind, adds only about 1 point.
+- The balancing threshold was chosen on the test positions, which flatters every row slightly.
+- How well the networks do on Lichess positions is the same as on real games, so the kind of position isn't what holds them back.
+- The networks were not rounded to two or three digits, which would cost a little accuracy.
+
 ## Do stronger players use a warning better?
 
 Tycho, 28 December: a 2700 player misses fewer critical positions, but once told, is more likely to find a difficult move. Stockfish's choices after different amounts of thinking, in 4,000 positions, support both halves (`python -I -m hce.forcing stronger`):
