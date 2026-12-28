@@ -34,3 +34,29 @@ def test_false_alarms_are_counted_when_95_percent_are_caught():
     score = np.where(lead >= 0.2, 1.0, np.where(lead > 0.1, 0.9, np.arange(1100) % 10 / 10))
     f = figures(score, lead)
     assert f["clear"]["false alarms at 95% caught"] == 0 and f["clear"]["both"] == 1 and f["all"]["ranking"] == 1
+
+
+def test_training_carries_on_after_an_interruption(tmp_path, monkeypatch):
+    import pytest
+
+    from hce import spotter
+    monkeypatch.setattr(spotter, "NETS", tmp_path)
+    monkeypatch.setattr(spotter, "SAVE", 2)
+    monkeypatch.setattr(spotter, "quiet", lambda: np.arange(40) % 2 == 0)
+    data, target = rows(*FENS * 20), torch.rand(40, 3)
+    lead = np.arange(40) % 3 / 3
+    calls = []
+
+    def figures_until_stopped(*a):
+        calls.append(1)
+        if len(calls) == 5:
+            raise KeyboardInterrupt
+        return figures(*a)
+    monkeypatch.setattr(spotter, "figures", figures_until_stopped)
+    job = ("loop 16x6", data, target, data, lead, "cpu", 8, 8, 0.01)
+    with pytest.raises(KeyboardInterrupt):
+        spotter.train(*job)
+    assert torch.load(tmp_path / "loop-16x6-40.half")["step"] == 4
+    out = spotter.train(*job)
+    assert out["steps"] == 8 and len(calls) == 5 + 4 + 1  # steps 5 to 8, then the final figures
+    assert not list(tmp_path.glob("*.half")) and set(out["quiet"]) == set(out["all"])
