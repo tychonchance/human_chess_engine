@@ -95,10 +95,54 @@ About 40 combinations of things a person can see were compared on 513,312 real m
 - Margins are ± 0.4 points. For the ranking, level material counts 10 and little time 3. As the plain yes or no rule above, it warns on 17 of 40 moves, catches 62% of mistakes, and scores 60%.
 - It works about equally at every rating (63% to 65%). The best 2550+ players' own sense is better (67% ± 3%), and the two together reach 70% ± 3%.
 - It is no good at finding quiet, unforced critical positions (54% ± 5%), and fair at all unforced ones (59% ± 3%).
-- Next, it is played as the warning on top of the time plan (`config/jobs/spending-attacks.json`).
 - Every check still has many false alarms: about 9 in 10 flags fall on moves the player would get right.
 - The size of the thresholds was chosen on the same games. A second month of games would be a cleaner test.
 - Knowing Stockfish's evaluation would reach 73% ± 2% by itself on 13,407 of the positions, because mistakes gather where one side is better but not yet winning. With a typical error of one pawn it falls to 61%, so a person would need to judge positions to about half a pawn.
+
+## Matches with the attack count (28 December)
+
+The warning doubles the thinking time on the moves it picks, on top of the 12-man time plan, against the plan alone (996 pairs each, about 10 longer thinks a game, `python -m hce.spending results`):
+
+| Player | Elo gained | Corrected for a small time difference |
+| --- | --- | --- |
+| 2500 | **+25 (11 to 38)** | +19 |
+| 2700 | +7 (-5 to 19) | +4 |
+
+- At 2500 this is the first check a person could do that gains on top of a sensible time plan. At 2700 no gain is shown.
+- **The time the check itself takes is not charged.** 13 s a move is about 9 of the 91 minutes that players used for 40 moves. At Stockfish's exchange rate (243 Elo for twice the time) that costs about 35 Elo, more than the gain. A person's exchange rate is unknown.
+
+## Other algorithms, and Max's network with a new target
+
+Tycho, 28 December: try a small network trained on Stockfish's evaluations, which is Max's idea with a different target, and others (`python -I -m hce.alarm`). The networks have Max's inputs (each man on each square, and castling rights), seen from the player's side. The target is how likely a player is to lose 0.10 or more, from Stockfish's scores of Maia-3's three likeliest moves in 881,001 Lichess positions. None of the real games were used for training. All figures are for 513,312 real moves; margins are ± 0.4 points.
+
+| Check | Accuracy | Mistakes caught by 10 flags | With own sense and time left | Seconds a move | In 40 moves |
+| --- | --- | --- | --- | --- | --- |
+| Own sense alone | 64% | 40% | 65% | 0 | 0 |
+| Attack count | 64% | 41% | 68% | 13 | 9 min |
+| Danger table: one number per man and square | 64% | 42% | 69% | 18 | 12 min |
+| Up to 4 yes/no questions | 64% | 41% | 69% | 19 | 13 min |
+| Up to 6 yes/no questions | 66% | 42% | 70% | 20 | 13 min |
+| **Network, 2 units** | 67% | 45% | 70% | 47 | 31 min |
+| **Network, 4-4** | **68%** | 45% | **71%** | 176 | 2 h |
+| Network, 16-16 (Max's size) | 67% | 44% | 71% | 1,315 | 15 h |
+| Network, 64-32 | 64% | 40% | 68% | 4,980 | 55 h |
+| Network, 256-32 | 59% | 36% | 67% | 11,263 | 125 h |
+
+- **Max's idea works better for this target than for judging moves, and it needs very few units.** Two units beat every simple check, and four are the best of all.
+- **Bigger is not better here.** The largest networks learn the training positions by heart. Stopped earlier or held back more, 16-16 reached 65% to 67%, 64-32 64% to 65% and 256-32 64%. More positions might help them, but they are far too slow for a person anyway.
+- **Stockfish's evaluations teach more than real mistakes do.** Trained on real moves from other games instead, 16-16 managed 59% to 62% on one fifth of the games, because one move by one player is a noisy lesson.
+- The 2-unit network is 1,547 numbers of two digits. Rounding to two digits loses nothing; one digit loses 5 points.
+- **Checking the chosen move helps little.** Asking the same questions about the position after the intended move ("what can they capture or threaten?") gives 65%, and a 16-16 network there 68%. Players at this level rarely miss a simple threat.
+- **Only before quick moves:** half of moves are played faster than usual, and hold 30% of costly mistakes. Checking only those halves the time (4 minutes a game for the attack count) and keeps the accuracy (65%), but can catch at most those 30%.
+- Nothing passes 71%, even with the player's own sense. Much of what makes a player go wrong is not on the board.
+
+### Still to try
+
+1. **Charge each check its own time in matches,** then play the 6 questions and the 2-unit network.
+2. **Practise with the network away from the board.** A player guesses the danger, then sees the 4-4 network's answer. If their own sense improves, it costs no time in a game. This needs real people.
+3. **A network for one player,** trained on that player's own mistakes. It needs several hundred of their games.
+4. **Update the attack count each move** instead of counting afresh, which might halve its time.
+5. **Two moves that seem equally good** as the warning. Simulated with Maia-3's odds, it scored 60% ± 2.5% alone and 65% with own sense, at almost no cost.
 
 ## Do stronger players use a warning better?
 
