@@ -8,6 +8,7 @@
                                       # (config/jobs/spending-2600.json: the same at 2600, by hand, with
                                       # nodes in between those of the 2500 and 2700 rematches;
                                       # spending-attacks.json: the attack count as the warning, evened by a pilot)
+    python -m hce.spending charged-pilots  # then `charged`: checks on top of the plan, each charged its own time
     python -m hce.spending results    # the matches, from the raw logs
 
 A Stockfish limited by nodes stands in for the player, and nodes stand in for time. In
@@ -139,11 +140,31 @@ def write_rematches() -> None:
     (JOBS / "spending-rematches.json").write_text(json.dumps(jobs, indent=1) + "\n")
 
 
+# A check costs its own time too: seconds a move (docs/critical-accuracy.md), out of the 136 that players at
+# classical time controls spend on a move. The opponent, the time plan alone, gets that much more thinking.
+CHECKS = {"attacks": (6, 13.0), "questions": (3.4, 20.4), "network": (-5500, 47.0)}
+A_MOVE = 91 * 60 / MOVES
+
+
+def write_charged(main_run: bool) -> None:
+    jobs = []
+    for job in json.loads((JOBS / "spending-attacks.json").read_text()):
+        for check, (threshold, seconds) in CHECKS.items():
+            a, b, run = job["a"] | {"trigger": check, "threshold": threshold}, dict(job["b"]), "spending-charged"
+            if main_run:
+                pilot, name = "spending-attacks" if check == "attacks" else f"{run}-pilot", f"{players.name(a)}__vs__{players.name(b)}"
+                b["nodes"] = round(b["nodes"] * spent(pilot, a, name)[0] / spent(pilot, b, name)[0] / (1 - seconds / A_MOVE))
+            elif check == "attacks":
+                continue  # its own matches show what it spends
+            jobs.append(job | {"run": run if main_run else f"{run}-pilot", "a": a, "b": b, "pairs": 504 if main_run else 24})
+    (JOBS / f"spending-charged{'' if main_run else '-pilot'}.json").write_text(json.dumps(jobs, indent=1) + "\n")
+
+
 def results() -> None:
     from .matches import MatchSpec
     from .sprt import pair_scores
     print("split | against | score | Elo | at exactly equal time | pairs | nodes a move | longer thinks a game")
-    for job in [j for f in ("spending.json", "spending-rematches.json", "spending-2600.json", "spending-attacks.json") if (JOBS / f).exists() for j in json.loads((JOBS / f).read_text())]:
+    for job in [j for f in ("spending.json", "spending-rematches.json", "spending-2600.json", "spending-attacks.json", "spending-charged.json") if (JOBS / f).exists() for j in json.loads((JOBS / f).read_text())]:
         m = MatchSpec(**{k: v for k, v in job.items() if k not in ("type", "chunks")})
         name = players.name(m.a)
         if not (s := np.array(pair_scores(sorted(m.dir.glob("chunk_*.pgn")), name))).size:
@@ -157,7 +178,7 @@ def results() -> None:
 
 def main() -> None:
     if len(sys.argv) > 1:
-        return {"results": results, "rematches": write_rematches}.get(sys.argv[1], lambda: write_jobs(sys.argv[1] == "matches"))()
+        return {"results": results, "rematches": write_rematches, "charged-pilots": lambda: write_charged(False), "charged": lambda: write_charged(True)}.get(sys.argv[1], lambda: write_jobs(sys.argv[1] == "matches"))()
     if not OUT.exists():
         rows = [r for r in map(json.loads, POSITIONS.read_text().splitlines()) if r["from"] == "anywhere"]
         with Pool(4) as pool:

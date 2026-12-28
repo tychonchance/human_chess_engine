@@ -14,6 +14,9 @@ hybrid player's `trigger` and `threshold` UCI options.
                a control for checks that mostly fire before the endgame; free
     attacks    the attack count: material is within 2 points, and at least `threshold` men
                are attacked, counting each attacker, on both sides (hce.forcing); free
+    questions  up to 6 yes/no questions expect at least `threshold` costly mistakes in 40
+               such moves (hce.danger); free
+    network    the 2-unit network trained to foresee mistakes gives at least `threshold`; free
     policy     the human's own sense: the top move's probability is below
                `threshold`; free (Gate 0 calibration: 0.63)
     critical   a perfect warning: the best legal move beats the second best by
@@ -143,6 +146,22 @@ class Attacks(Trigger):
         return Decision(apart <= LEVEL and count >= self.threshold)
 
 
+class Questions(Trigger):
+    name = "questions"
+
+    def decide(self, ctx):
+        from .danger import questions
+        return Decision(questions(ctx.board) >= self.threshold)
+
+
+class Network(Trigger):
+    name = "network"
+
+    def decide(self, ctx):
+        from .danger import network
+        return Decision(network(ctx.board) >= self.threshold)
+
+
 class Random(Trigger):
     name = "random"
 
@@ -228,7 +247,7 @@ def rule_trigger(board: chess.Board) -> bool:
     return len(attackers) >= 3
 
 
-TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Hidden, Unsettled, Capture, Men, Attacks, Random, Policy, MaiaValue, Rule)}
+TRIGGERS = {t.name: t for t in (Every, Oracle, Critical, Surprise, Hidden, Unsettled, Capture, Men, Attacks, Questions, Network, Random, Policy, MaiaValue, Rule)}
 
 
 def make_trigger(name: str, threshold: float = 0.0) -> Trigger:

@@ -1,0 +1,146 @@
+[
+ {
+  "type": "match",
+  "run": "spending-charged",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 516,
+   "trigger": "attacks",
+   "decider": "longer",
+   "longer": 2,
+   "threshold": 6,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 699,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-charged",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 516,
+   "trigger": "questions",
+   "decider": "longer",
+   "longer": 2,
+   "threshold": 3.4,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 744,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-charged",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 516,
+   "trigger": "network",
+   "decider": "longer",
+   "longer": 2,
+   "threshold": -5500,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 1026,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-charged",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 268,
+   "trigger": "attacks",
+   "decider": "longer",
+   "longer": 2,
+   "threshold": 6,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 362,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-charged",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 268,
+   "trigger": "questions",
+   "decider": "longer",
+   "longer": 2,
+   "threshold": 3.4,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 375,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ },
+ {
+  "type": "match",
+  "run": "spending-charged",
+  "a": {
+   "kind": "hybrid",
+   "nodes": 268,
+   "trigger": "network",
+   "decider": "longer",
+   "longer": 2,
+   "threshold": -5500,
+   "early": 4
+  },
+  "b": {
+   "kind": "hybrid",
+   "nodes": 528,
+   "trigger": "men",
+   "decider": "longer",
+   "longer": 4,
+   "threshold": 12
+  },
+  "pairs": 504,
+  "pairs_per_chunk": 12,
+  "chunks": 1
+ }
+]

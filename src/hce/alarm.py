@@ -2,6 +2,7 @@
 
     python -I -m hce.alarm read 6      # the boards before and after each real move, kept; minutes
     python -I -m hce.alarm nets        # networks of Max Deutsch's kind on the new target, kept
+    python -I -m hce.alarm export      # weights/alarm-*.json, for the simulated players (hce.danger)
     python -I -m hce.alarm             # the table: accuracy, mistakes caught and time a move
 
 Tycho, 28 December 2026: try Max's idea with a different target. His network scored positions.
@@ -21,6 +22,7 @@ only, which carried over to the real games better than training on real moves fr
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 from multiprocessing import Pool
@@ -31,10 +33,12 @@ import numpy as np
 from .accuracy import READ as PARTS_FILE
 from .accuracy import FLAGS, MOVES, accuracy, crossed, flagged
 from .config import ROOT, costs_cfg
+from .danger import NETWORK, QUESTIONS
 from .data import SPLITS, _save, pack, unpack
 from .forcing import READ as ATTACKS_FILE
 from .forcing import SHORT, mates, threats
 from .habits import COSTLY, DIR, load, lost, pace
+from .io import atomic_write_text
 from .triggers import LEVEL, VALUE, attack_count
 
 BOARDS, SCORES, FOLDS = DIR / "boards.npz", DIR / "nets.npz", 5
@@ -194,9 +198,10 @@ def questions(d: dict, k: np.ndarray, facts: np.ndarray | None = None) -> tuple[
     return {n: v for n, (v, _) in ask.items()}, {n: np.broadcast_to(t, len(k)) for n, (_, t) in ask.items()}
 
 
-def tree(ask: dict, price: dict, y: np.ndarray, fit_on: np.ndarray, depth: int, least: int = 3000) -> tuple[np.ndarray, np.ndarray, list[str]]:
+def tree(ask: dict, price: dict, y: np.ndarray, fit_on: np.ndarray, depth: int, least: int = 3000) -> tuple[np.ndarray, np.ndarray, list]:
     """Yes/no questions, each chosen to tell mistakes apart best after the ones before. Returns the share of
-    mistakes at the end of each position's path, the seconds its questions take, and the paths."""
+    mistakes at the end of each position's path, the seconds its questions take, and the paths with their
+    mistakes in 40 moves."""
     names, x = list(ask), np.column_stack(list(ask.values()))
     share, cost, paths = np.zeros(len(y)), np.zeros(len(y)), []
 
@@ -218,18 +223,18 @@ def tree(ask: dict, price: dict, y: np.ndarray, fit_on: np.ndarray, depth: int, 
                     best = float(gain.max()), j, values[gain.argmax() + 1]
         if best[1] is None:
             share[at] = (y[t].sum() + 1) / (len(t) + 18)
-            paths.append(f"{', '.join(path) or 'always'}: {MOVES * share[at[0]]:.1f} mistakes in 40 moves" if len(at) else "")
+            paths.append((path, round(MOVES * (y[t].sum() + 1) / (len(t) + 18), 1)))
             return
         _, j, cut = best
         if names[j] not in asked:
             cost[at] += price[names[j]][at]
         for side, word in ((x[at, j] < cut, "under"), (x[at, j] >= cut, "at least")):
-            grow(at[side], depth - 1, [*path, f"{names[j]} {word} {cut:g}"], asked | {names[j]})
+            grow(at[side], depth - 1, [*path, (names[j], word, int(cut))], asked | {names[j]})
     grow(np.arange(len(y)), depth, [], frozenset())
     return share, cost, paths
 
 
-def folds(ask: dict, price: dict, y: np.ndarray, fold: np.ndarray, depth: int) -> tuple[np.ndarray, np.ndarray, list[str]]:
+def folds(ask: dict, price: dict, y: np.ndarray, fold: np.ndarray, depth: int) -> tuple[np.ndarray, np.ndarray, list]:
     share, cost = np.zeros(len(y)), np.zeros(len(y))
     for f in range(FOLDS):
         a, b, paths = tree(ask, price, y, fold != f, depth)
@@ -276,7 +281,7 @@ def main() -> None:
         s, t, paths = folds(ask, price, y1, fold, depth)
         rows[f"up to {depth} questions"] = s, t.mean(), "before"
         if depth == 4:
-            print("\n".join(["The 4 questions:", *paths]))
+            print("\n".join(["The 4 questions:", *(f"{', '.join(' '.join(map(str, q)) for q in p)}: {v} mistakes in 40 moves" for p, v in paths)]))
     s, t, _ = folds(more, dearer, y1, fold, 4)
     rows["up to 4 questions, also about the move"] = s, t.mean(), "after"
     for name in (n for n in scores if not n.startswith("weights")):
@@ -291,6 +296,27 @@ def main() -> None:
         print(f"{name} | {when} | {accuracy(s, y)[0]:.1%} | {caught(s, y):.0%} | {accuracy(both, y)[0]:.1%} | {caught(both, y):.0%} | {t:.0f} | {t * MOVES / 3600:.1f}", flush=True)
 
 
+def export() -> None:
+    """The checks that the simulated players use, in whole numbers, to weights/alarm-*.json: up to 6 questions,
+    without the one about time left (these players have no clock), and the 2-unit network."""
+    d, scores = load(), np.load(SCORES)
+    k, y, fold = rows_known(d)
+    ask, price = questions(d, k)
+    del ask["half minutes a move left"]
+    s, t, _ = folds(ask, price, y.astype(float), fold, 6)
+    print(f"6 questions without the clock: accuracy {accuracy(s, y)[0]:.1%}, {t.mean():.1f} s a move")
+    _, _, paths = tree(ask, price, y.astype(float), np.ones(len(y), bool), 6)
+    atomic_write_text(QUESTIONS, json.dumps({"seconds": round(t.mean(), 1), "paths": paths}) + "\n")
+    flat, h = scores["weights 2 units before"], 2
+    w, b, v, c = flat[:h * 772].reshape(h, 772), flat[h * 772:][:h], flat[-h - 1:-1], flat[-1]
+    up = 99 / np.abs(w).max(1)
+    v, top = v / up, 99 / np.abs(v / up).max()
+    net = {"w": np.round(w * up[:, None]), "b": np.round(b * up), "v": np.round(v * top), "c": np.round(c * top)}
+    some = np.random.default_rng(0).choice(len(k), 2000, replace=False)
+    seconds = by_hand("2 units", "before", scores, changed(d, k, np.load(BOARDS)["before"]), np.load(BOARDS)["before"][k[some]], d["white"][k[some]])
+    atomic_write_text(NETWORK, json.dumps({"seconds": round(seconds, 1), **{n: a.astype(int).tolist() for n, a in net.items()}}) + "\n")
+
+
 def caught(s: np.ndarray, y: np.ndarray) -> float:
     return flagged(s.astype(float), FLAGS / MOVES)[y].mean()
 
@@ -300,7 +326,7 @@ if __name__ == "__main__":
         t = time.time()
         read(int(sys.argv[2]))
         print(f"{time.time() - t:.0f} s")
-    elif sys.argv[1:] == ["nets"]:
-        nets()
+    elif sys.argv[1:] in (["nets"], ["export"]):
+        {"nets": nets, "export": export}[sys.argv[1]]()
     else:
         main()
