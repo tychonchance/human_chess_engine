@@ -131,7 +131,7 @@ Tycho, 28 December: try a small network trained on Stockfish's evaluations, whic
 - **Max's idea works better for this target than for judging moves, and it needs very few units.** Two units beat every simple check, and four are the best of all.
 - **Bigger is not better here.** The largest networks learn the training positions by heart. Stopped earlier or held back more, 16-16 reached 65% to 67%, 64-32 64% to 65% and 256-32 64%. More positions might help them, but they are far too slow for a person anyway.
 - **Stockfish's evaluations teach more than real mistakes do.** Trained on real moves from other games instead, 16-16 managed 59% to 62% on one fifth of the games, because one move by one player is a noisy lesson.
-- The 2-unit network is 1,547 numbers of two digits. Rounding to two digits loses nothing; one digit loses 5 points.
+- The 2-unit network is 1,549 numbers of two digits. Rounding to two digits loses nothing; one digit loses 5 points.
 - **Checking the chosen move helps little.** Asking the same questions about the position after the intended move ("what can they capture or threaten?") gives 65%, and a 16-16 network there 68%. Players at this level rarely miss a simple threat.
 - **Only before quick moves:** half of moves are played faster than usual, and hold 30% of costly mistakes. Checking only those halves the time (4 minutes a game for the attack count) and keeps the accuracy (65%), but can catch at most those 30%.
 - Nothing passes 71%, even with the player's own sense. Much of what makes a player go wrong is not on the board.
