@@ -4,6 +4,7 @@
     python -m hce.spotter train NAME ...   # networks of SHAPES, kept with their figures
     python -m hce.spotter others 4         # strong players, Maia-3 and short Stockfish searches on the same test
     python -m hce.spotter                  # the table
+    python -m hce.spotter size             # sums for one position, and a rough guess at the size 95% would need
 
 Tycho, 28 December 2026. A position is critical when Stockfish's best move leads its second best
 by LEAD in expected score. Only about 1 position in 16 is, so "never" would be right 94% of the
@@ -28,7 +29,7 @@ from multiprocessing import Pool
 import numpy as np
 
 from . import critical
-from .config import ROOT, git_commit
+from .config import ROOT, costs_cfg, git_commit
 from .critical import win
 from .data import SPLITS, _save
 from .io import atomic_write_text
@@ -387,6 +388,70 @@ def others(workers: int) -> None:
     atomic_write_text(OUT.parent / "others.json", json.dumps(out, indent=1) + "\n")
 
 
+def sums(name: str, rows: np.ndarray, weights=None) -> float:
+    """Multiplications for one position, on average, leaving out those by zero, as a person would."""
+    import torch
+    from torch import nn
+    sees, shape = name.endswith(SEES), SHAPES[name.removesuffix(SEES)]
+    model, total = build(shape, sees).eval(), []
+    if weights:
+        model.load_state_dict(torch.load(weights, map_location="cpu"))
+
+    def count(layer, given, _):
+        some = (given[0] != 0).float()
+        total.append(some.sum() * layer.out_features if isinstance(layer, nn.Linear) else
+                     nn.functional.conv2d(some, torch.ones(layer.weight.shape), padding=layer.padding).sum())
+    for layer in model.modules():
+        if isinstance(layer, (nn.Linear, nn.Conv2d)):
+            layer.register_forward_hook(count)
+    rows = torch.from_numpy(rows)
+    with torch.no_grad():
+        model(inputs(with_attacks(rows) if sees else rows, shape[0] == "dense"))
+    return float(sum(total)) / len(rows)
+
+
+def apart(both: float) -> float:
+    """How far apart a network's scores for critical and ordinary positions are, in standard deviations, when it
+    gets this share of both right. Unlike the share itself, this can grow steadily all the way to 100%."""
+    from statistics import NormalDist
+    return 2 * NormalDist().inv_cdf(both)
+
+
+def estimate() -> None:
+    """Fits the sliding networks' accuracy to their size and the positions they learnt from, and carries the
+    line on to 95%. That is far outside what was measured, so it's a rough guess and not a bound."""
+    got = [json.loads(f.read_text()) for f in NETS.glob("*.json")]
+    got = [r for r in got if r["name"].startswith(("conv", "loop")) and r["name"].endswith(SEES) and r["positions"] > 500_000]
+    x = np.array([[1, np.log10(r["numbers"]), np.log10(r["positions"])] for r in got])
+    y = np.array([apart(r["all"]["both"]) for r in got])
+    size, data = np.log10(max(r["numbers"] for r in got)), np.log10(max(r["positions"] for r in got))
+
+    def fit(k):
+        a, b, c = np.linalg.lstsq(x[k], y[k], rcond=None)[0]
+        short = apart(0.95) - (a + b * size + c * data)
+        return b, c, size + short / b, size + short / (b + c)
+    every = np.arange(len(got))
+    rng, tries = np.random.default_rng(0), []
+    while len(tries) < 2000:
+        k = rng.choice(every, len(every))
+        if np.linalg.matrix_rank(x[k]) == 3:
+            tries.append(fit(k))
+    print(f"\n{len(got)} sliding networks. Distance now {y.max():.2f}, needed {apart(0.95):.2f}")
+    for what, now, low, high in zip(("gain from ten times the numbers", "gain from ten times the positions", "log10 of the numbers needed, positions unchanged",
+                                     "log10 of the numbers needed, positions growing as fast"), fit(every), *np.quantile(tries, (0.025, 0.975), axis=0)):
+        print(f"{what}: {now:.2f} ({low:.2f} to {high:.2f})")
+
+
+def size() -> None:
+    rows, seconds = test_set()[0][:300], costs_cfg()["seconds"]
+    print("network | numbers | multiplications for one position | hours by hand, with one addition each")
+    for r in sorted((json.loads(f.read_text()) for f in NETS.glob("*.json")), key=lambda r: r["numbers"]):
+        if r["positions"] > 1_000_000:
+            n = sums(r["name"], rows, NETS / f"{r['name'].replace(' ', '-')}-{r['positions']}.pt")
+            print(f"{r['name']} | {r['numbers']:,} | {n:,.0f} | {n * (seconds['multiply'] + seconds['add_subtract']) / 3600:,.1f}")
+    estimate()
+
+
 def main() -> None:
     print("network | numbers to memorise | trained on | caught and ordinary both right | false alarms at 95% caught | the same, clear positions only: both | false alarms")
     for r in sorted((json.loads(f.read_text()) for f in NETS.glob("*.json")), key=lambda r: (r["positions"], r["numbers"])):
@@ -401,5 +466,7 @@ if __name__ == "__main__":
         others(int(sys.argv[2]))
     elif sys.argv[1:2] == ["train"]:
         train_all([a for a in sys.argv[2:] if not a.isdigit()], next((int(a) for a in sys.argv[2:] if a.isdigit()), None))
+    elif sys.argv[1:2] == ["size"]:
+        size()
     else:
         main()

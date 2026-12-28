@@ -3,7 +3,7 @@ import numpy as np
 import torch
 
 from hce.data import pack
-from hce.spotter import figures, inputs, with_attacks
+from hce.spotter import figures, inputs, sums, with_attacks
 
 FENS = ("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4", "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 b - - 0 1")
 
@@ -27,6 +27,13 @@ def test_seen_left_to_right_only_without_castling_rights():
     r = rows(*FENS)
     a, b = inputs(r, True), inputs(r, True, torch.tensor([True, True]))
     assert (a[0] == b[0]).all() and not (a[1] == b[1]).all() and a[1].sum() == b[1].sum()
+
+
+def test_a_person_only_multiplies_what_is_on_the_board():
+    r = rows(*FENS)
+    used = (inputs(r, True) != 0).sum().item() / 2
+    assert sums("linear", r.numpy()) == 3 * used
+    assert used * 2 <= sums("2 units", r.numpy()) <= used * 2 + 6
 
 
 def test_false_alarms_are_counted_when_95_percent_are_caught():
