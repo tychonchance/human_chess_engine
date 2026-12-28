@@ -138,7 +138,7 @@ Tycho, 28 December: try a small network trained on Stockfish's evaluations, whic
 
 ## Does a check earn back the time it takes? (28 December)
 
-No. Each check was played again on top of the time plan, now charged its own time. Real players spend 136 s on a move, so a check of 13 s leaves 90% of the thinking, and the opponent, who uses the plan alone, keeps all of it (504 pairs each, `config/jobs/spending-charged.json`, `python -m hce.spending results`).
+For Stockfish players, no. For people, unknown: Tycho decided on 28 December that Stockfish's gain from extra time must not be assumed to match a person's. Each check was played again on top of the time plan, now charged its own time. Real players spend 136 s on a move, so a check of 13 s leaves 90% of the thinking, and the opponent, who uses the plan alone, keeps all of it (504 pairs each, `config/jobs/spending-charged.json`, `python -m hce.spending results`).
 
 | Check | Seconds a move | 2500, time charged | 2700, time charged | Without the charge, 2500 | 2700 |
 | --- | --- | --- | --- | --- | --- |
@@ -148,8 +148,8 @@ No. Each check was played again on top of the time plan, now charged its own tim
 
 "Without the charge" adds back 243 Elo for each doubling of time; for the attack count it includes the earlier matches. The players have no clock, so the questions leave out the one about time left (65% accuracy) and the attack count its rule for time trouble.
 
-- **All three lose Elo once their own time counts.** The 2-unit network is the most accurate of the three on people's mistakes and gains the least here, so accuracy on people doesn't carry over neatly to Stockfish players.
-- **The budget is tiny.** A check breaks even at the time whose loss equals its gain:
+- **All three lose Elo for Stockfish players once their own time counts.** The 2-unit network is the most accurate of the three on people's mistakes and gains the least here, so accuracy on people doesn't carry over neatly to Stockfish players.
+- **For Stockfish players the budget is tiny.** A check breaks even at the time whose loss equals its gain:
 
 | Warning | Gain without the charge | Most it may take |
 | --- | --- | --- |
@@ -159,8 +159,7 @@ No. Each check was played again on top of the time plan, now charged its own tim
 | The same, 2600 | +48 | 17 s |
 | The same, 2700 | +21 | 8 s |
 
-- **Even a perfect warning must take under about 8 to 22 s a move.** A real one, right far less often, must take a few seconds.
-- The limit depends on how fast thinking time turns into Elo. If people gain less than Stockfish does, both the cost and the gain shrink, because the gain also comes from extra time. So the budget should be roughly right for people, but that is an argument, not a measurement.
+- **These budgets are not limits for people.** They rest on 243 Elo for each doubling of time, measured between Stockfish players. How much a person gains from extra time has not been measured here, so no check is ruled out for people by this section.
 - A player who already counts attacks while thinking pays less than the full charge.
 
 ### Still to try
