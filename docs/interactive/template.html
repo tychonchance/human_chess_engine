@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess by hand</title>
+<meta name="claude:search" content="An interactive companion to a research paper on whether a person could run a chess algorithm in their head. Watch a small neural network being worked out by hand on a chessboard, guess which positions are critical, and move sliders for accuracy, hours of calculation and the value of time. Petrol green bands, a chessboard and a running clock. A visual essay or explorable explanation.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1c1d);--ink:light-dark(#11282a,#e8f1ef);--soft:light-dark(#4d6365,#a9bfbd);--deep:light-dark(#0f3d3e,#062a2b);--on:#f3faf8;--pale:light-dark(#dcebe7,#133234);--line:light-dark(#b9cfcb,#2c5052);--mark:light-dark(#3b8580,#55a8a0);--hot:light-dark(#d63a17,#ff7a57);--hotdeep:#ff8a68;--lt:#e7efe9;--dk:#6f9d97}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+section,header,footer{padding:clamp(32px,5vw,72px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+h1,h2{font-family:Archivo,system-ui,sans-serif;line-height:1.06;margin:0 0 14px;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}h2{font-size:clamp(28px,3.6vw,40px);font-weight:700}
+p{max-width:66ch;margin:0 0 14px}
+a{color:inherit}
+header{background:var(--deep);color:var(--on)}
+.pale{background:var(--pale)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(22px,4vw,56px);align-items:center}
+.top{align-items:start}
+button,select{font:600 16px "Source Sans 3",system-ui,sans-serif;min-height:44px;padding:8px 16px;border-radius:6px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+select{background:var(--bg);color:var(--ink);max-width:100%}
+button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+button.go,button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:light-dark(#fff,#1d0d07)}
+header button.go,header button[aria-pressed=true]{background:var(--hotdeep);border-color:var(--hotdeep);color:#26100a}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--hotdeep);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;max-width:470px;position:relative;margin:auto;container-type:inline-size}
+.board i{display:grid;place-items:center;font-style:normal;font-size:10.4cqw;line-height:1;background:var(--lt);transition:background .2s;font-family:"Apple Symbols","Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif}
+.board i.d{background:var(--dk)}
+.board .w{color:#fff;-webkit-text-stroke:.35cqw #10282a;paint-order:stroke fill}.board .b{color:#10282a}
+.board i.on{background:var(--hotdeep)}
+.board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.clock{font:800 clamp(44px,7vw,76px)/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.units{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin:6px 0 12px}
+.units b{height:44px;background:rgb(255 255 255/.12);position:relative;overflow:hidden;border-radius:3px}
+.units b::after{content:"";position:absolute;inset:auto 0 0;height:calc(var(--v,0)*100%);background:#8fd0c6;transition:height .2s}
+.units b.now{outline:2px solid var(--hotdeep)}
+.sum{font-variant-numeric:tabular-nums;min-height:3.2em;margin-top:10px}
+.small{font-size:14.5px;color:var(--soft)}header .small{color:#bcd6d1}
+input[type=range]{width:100%;height:44px;accent-color:var(--hot);cursor:pointer}
+label{font-weight:600}
+.bars{display:grid;gap:4px;margin:16px 0}
+.bar{display:grid;grid-template-columns:minmax(0,12.5em) minmax(0,1fr) 3em;gap:12px;align-items:center;min-height:44px;width:100%;text-align:start;border:0;padding:4px 8px;font-weight:400}
+.bar[aria-pressed=true]{background:var(--pale);color:var(--ink);font-weight:700}
+.pale .bar[aria-pressed=true]{background:var(--bg)}
+.track{height:20px;position:relative;background:color-mix(in srgb,var(--mark) 16%,transparent)}
+.track u{position:absolute;inset:0 auto 0 0;background:var(--mark);transition:width .6s cubic-bezier(.2,.7,.2,1);border-radius:0 4px 4px 0}
+.hot u{background:var(--hot)}.off{opacity:.38}
+.track s{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink)}
+.num{font-variant-numeric:tabular-nums;text-align:end}
+.big{font:800 clamp(38px,5.4vw,64px)/1.02 Archivo,sans-serif;overflow-wrap:anywhere}
+.moves{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;max-width:620px;margin:14px 0}
+.moves i{aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--mark) 22%,transparent);transition:background .3s;display:grid;place-items:center;font:700 clamp(9px,1.6vw,14px)/1 "Source Sans 3",sans-serif}
+.moves .c{background:var(--mark);color:light-dark(#fff,#06201f)}.moves .m{border:2.5px solid var(--hot)}.moves .f{background:color-mix(in srgb,var(--hot) 45%,transparent)}
+.key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px;max-width:620px}
+.key b{font-family:Archivo,sans-serif;font-size:22px}
+.verdict{min-height:7.6em}
+.zero{position:relative;height:56px;margin:18px 0 6px;background:color-mix(in srgb,var(--mark) 14%,transparent)}
+.zero u{position:absolute;top:8px;bottom:8px;background:var(--mark);transition:left .3s,width .3s}
+.zero s{position:absolute;left:62.5%;top:0;bottom:0;width:2px;background:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:16px}td,th{text-align:start;padding:9px 8px;border-bottom:1px solid var(--line)}
+summary{cursor:pointer;min-height:44px;font-weight:600;padding-block:9px}
+footer{background:var(--deep);color:var(--on)}
+.scroll{overflow-x:auto}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.bar{grid-template-columns:minmax(0,1fr) 5.4em;gap:2px 8px;padding-block:8px}.bar .track{grid-row:2;grid-column:1/-1;height:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><div class="in two">
+<div>
+<h1>A small chess network takes a person 52 minutes, for one position</h1>
+<p>In 2017 Max Deutsch hoped to memorise a neural network and work it out by hand against the world champion. This is a network of his size, running for real. Watch the clock a person would need: 52 minutes on average, and less with few pieces left.</p>
+<div class="clock" id="clock" aria-label="Time by hand">0:00</div>
+<div class="small" id="stage">Hours and minutes at 3 seconds a sum</div>
+<div class="sum" id="sum"></div>
+<div class="small">First layer, 16 running totals</div><div class="units" id="u1"></div>
+<div class="small">Second layer, 16 more</div><div class="units" id="u2"></div>
+<div class="row"><button class="go" id="play">Pause</button><button data-x="1">Real time</button><button data-x="60">60×</button><button data-x="300" aria-pressed="true">300×</button><button id="skip">Skip to the answer</button><button id="other">Another position</button></div>
+</div>
+<div><div class="board" id="b0"></div><p class="small" id="cap0" style="margin:12px auto 0;max-width:470px"></p></div>
+</div></header>
+
+<section><div class="in two">
+<div class="board" id="b1"></div>
+<div><h2>Can you spot a critical position?</h2>
+<p>A position is critical when the best move is far better than the second best. These come from real classical games. Will one move stand out here?</p>
+<p id="turn" style="font-weight:700"></p>
+<div class="row"><button id="yes">Critical</button><button id="no">Not critical</button><button class="go" id="next" hidden>Next position</button></div>
+<div class="verdict" id="verdict" aria-live="polite"></div>
+<div id="tally" style="font-weight:600"></div>
+<p class="small">Half of these 24 are critical, so that you see enough of both. In real games it is about 1 position in 16. The small network was given the same 24.</p></div>
+</div></section>
+
+<section class="pale"><div class="in"><h2>Bigger networks see more, and take years</h2>
+<div class="two top"><div>
+<p>We trained networks to spot critical positions. Choose one to see how long a person would need for a single position, without sleeping. The line marks the 95% goal.</p>
+<div class="bars" id="nets"></div>
+<p class="small">Each score is the share of critical positions and of ordinary positions judged correctly, where the two are equal. Guessing gives 50%.</p></div>
+<div><p style="margin:0">Start now, and one position is finished</p><div class="big" id="done"></div><p id="ndesc" style="margin-top:14px"></p>
+<p>Strong players already manage 72% without a sum, judging only by how fast they moved.</p>
+<p>Carrying the trend on to 95% gives about 7 billion numbers. That is a rough guess far outside what we measured, not a proven limit.</p></div></div>
+</div></section>
+
+<section><div class="in two top">
+<div><h2>Every warning costs false alarms</h2>
+<p>Here are 100 positions, 6 of them critical. Choose a judge, then decide how many false alarms you can live with.</p>
+<p><label for="judge">Judge</label><br><select id="judge"></select></p>
+<label for="fa">False alarms on ordinary positions: <span id="fan"></span></label><input type="range" id="fa" min="0" max="100" value="10">
+<p id="rocsay"></p></div>
+<div><div class="moves" id="moves" role="img"></div><div class="key" id="key"></div></div>
+</div></section>
+
+<section class="pale"><div class="in"><h2>Working out Deutsch's score adds nothing we could measure</h2>
+<div class="two top"><div>
+<p>A simulated club player who simply plays the first move to mind when unsure rates 1752. Adding Deutsch's method, with unlimited time, also gives 1752. Set the hours you would calculate in a game.</p>
+<label for="hrs">Hours of calculation a game: <span id="hrn"></span></label><input type="range" id="hrs" min="0" max="180" value="5">
+<p id="hrsay" style="font-weight:600"></p>
+<p class="small">Ratings are good to about ± 20 and come from simulated players, so they are not FIDE ratings.</p></div>
+<div class="bars" id="rates"></div></div>
+</div></section>
+
+<section><div class="in two top">
+<div><h2>Is a warning worth the time it takes?</h2>
+<p>A check on every move uses up thinking time. Players average 136 seconds a move. Nobody has measured here how much a person gains from more time, so set it yourself.</p>
+<p><label for="chk">Check</label><br><select id="chk"></select></p>
+<div class="row" id="lvl"><button data-l="0" aria-pressed="true">2500 player</button><button data-l="1" aria-pressed="false">2700 player</button></div>
+<label for="dbl">Elo gained from twice the time: <span id="dbn"></span></label><input type="range" id="dbl" min="0" max="250" step="1" value="100">
+<p class="small">243 is what we measured between Stockfish players. It should not be assumed for people.</p></div>
+<div><p style="margin:0">Estimated effect on rating</p><div class="big" id="net"></div><div class="zero"><u id="zb"></u><s></s></div><div class="small">Left of the line, the check costs more than it gives</div><p id="netsay" style="margin-top:16px"></p></div>
+</div></section>
+
+<section class="pale"><div class="in two top"><div><h2>Looking ahead beats knowing more</h2>
+<p>Stockfish passes 95% by searching thousands of positions, each scored with about 90 million numbers. A network small enough for a person loses both its size and its lookahead.</p>
+<p>The most digits of pi anyone has recited is <a href="https://guinnessworldrecords.com/world-records/most-pi-places-memorised">70,000</a>. A network of 10,211 numbers is small enough to memorise and scores 79%, yet one position needs 51 days of sums. Arithmetic runs out before memory does.</p></div>
+<div><h2>What this doesn't show</h2><p>No real people took part. The players were Maia-3, which imitates human moves, and Stockfish with limited thinking. A person might learn from the sums, or combine a score with their own judgement.</p>
+<p>We found no compact network that works, which is not proof that none exists. Most were trained once, and the prices of thinking are Deutsch's estimates and our own.</p></div></div></section>
+
+<footer><div class="in"><h2>Read the paper</h2><p><a href="https://claude.ai/artifact/X3bw5bMbaeC7orkhonykas">Can a person run a chess algorithm in their head?</a> gives the methods, margins and references.</p>
+<details><summary>All network figures</summary><div class="scroll"><table id="tab"></table></div></details>
+<p class="small" style="color:#bcd6d1">December 2026. Positions are from Lichess broadcast games of November 2026 (CC BY-SA 4.0), and players are not named.</p></div></footer>
+<script>
+{
+const DATA=/*DATA*/;
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const P=DATA.positions,W=DATA.net,G={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'},NAMES={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+const parse=fen=>{const [m,t,c]=fen.split(' '),men=[];m.split('/').forEach((r,i)=>{let f=0;for(const ch of r)if(+ch)f+=+ch;else men.push({ch,sq:(7-i)*8+f++})});return{men,white:t==='w',castle:c}};
+const name=s=>'abcdefgh'[s%8]+(1+(s>>3));
+// the board, from the side of the player to move
+function board(el,pos,move){const g=parse(pos.fen),at={};g.men.forEach(m=>at[m.sq]=m.ch);let h='';
+ for(let r=0;r<8;r++)for(let f=0;f<8;f++){const s=g.white?(7-r)*8+f:r*8+7-f,c=at[s];h+=`<i data-s="${s}" class="${(s%8+(s>>3))%2?'':'d'}"><span class="${c&&c<'a'?'w':'b'}">${c?G[c.toLowerCase()]+'\uFE0E':''}</span></i>`}
+ if(move){const xy=t=>{const f='abcdefgh'.indexOf(t[0]),r=+t[1]-1;return g.white?[f*10+5,75-r*10]:[75-f*10,r*10+5]},[a,b]=xy(move.slice(0,2)),[c,d]=xy(move.slice(2)),n=Math.hypot(c-a,d-b),k=(n-2.6)/n;h+=`<svg viewBox="0 0 80 80"><defs><marker id="hd" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0L6 3L0 6z" fill="#d63a17"/></marker></defs><path d="M${a} ${b}L${a+(c-a)*k} ${b+(d-b)*k}" stroke="#d63a17" stroke-width="1.7" marker-end="url(#hd)"/></svg>`}
+ el.innerHTML=h;el.setAttribute('role','img');el.setAttribute('aria-label',`Chess position, ${g.white?'White':'Black'} to move: `+g.men.map(m=>`${m.ch<'a'?'white':'black'} ${NAMES[m.ch.toLowerCase()]} ${name(m.sq)}`).join(', '))}
+// what the network sees: each man on each square, from the mover's side, and castling rights
+function sees(pos){const g=parse(pos.fen),out=g.men.map(m=>{const own=(m.ch<'a')===g.white,k='pnbrqk'.indexOf(m.ch.toLowerCase());return{i:(own?k:k+6)*64+(g.white?m.sq:m.sq^56),sq:m.sq,say:`${own?'my':'their'} ${NAMES[m.ch.toLowerCase()]} on ${name(m.sq)}`}});
+ (g.white?'KQkq':'kqKQ').split('').forEach((c,j)=>{if(g.castle.includes(c))out.push({i:768+j,sq:-1,say:'a castling right'})});return out}
+function plan(pos){const x=sees(pos),s=[],h1=W[0][1].map(v=>v/100),h2=W[1][1].map(v=>v/100);
+ x.forEach(m=>{for(let u=0;u<16;u++){const w=W[0][0][u][m.i]/100;h1[u]+=w;s.push({l:1,u,sq:m.sq,v:h1[u],say:`${m.say}: ${w<0?'−':'+'}${Math.abs(w).toFixed(2)}, unit ${u+1} is now ${h1[u].toFixed(2)}`})}});
+ const a1=h1.map(v=>Math.max(v,0));
+ a1.forEach((a,i)=>{if(a)for(let u=0;u<16;u++){const w=W[1][0][u][i]/100;h2[u]+=a*w;s.push({l:2,u,from:i,v:h2[u],say:`${a.toFixed(2)} × ${w.toFixed(2)}, second-layer unit ${u+1} is now ${h2[u].toFixed(2)}`})}});
+ const a2=h2.map(v=>Math.max(v,0));let o=W[2][1][0]/100;
+ a2.forEach((a,i)=>{if(a){const w=W[2][0][0][i]/100;o+=a*w;s.push({l:3,u:i,v:o,say:`${a.toFixed(2)} × ${w.toFixed(2)}, the score is now ${o.toFixed(2)}`})}});return{s,score:o}}
+const clock=t=>{t=Math.round(t);const h=Math.floor(t/3600),m=Math.floor(t/60)%60;return `${h}:${String(m).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`};
+let which=0,run,at=0,t=0,speed=300,on=!still,last=0;
+for(const u of['u1','u2'])$(u).innerHTML='<b></b>'.repeat(16);
+function begin(){run=plan(P[which]);at=0;t=0;board($('b0'),P[which]);for(const b of document.querySelectorAll('.units b')){b.style.setProperty('--v',0);b.className=''}$('cap0').textContent=`A real position, ${parse(P[which].fen).white?'White':'Black'} to move. The highlighted square is the piece being added up.`;$('sum').textContent='Each piece on the board is looked up in 16 memorised tables and added to 16 running totals.';show()}
+function mark(n){const s=run.s[n];if(!s)return;if(s.l<3){const b=$('u'+s.l).children[s.u];b.style.setProperty('--v',Math.min(1,Math.max(0,s.v)/3))}}
+function show(){$('clock').textContent=clock(t);const s=run.s[at-1];document.querySelectorAll('.units .now,#b0 .on').forEach(e=>e.classList.remove('now','on'));
+ if(at>=run.s.length){const flag=run.score>=DATA.cut,p=P[which];$('sum').innerHTML=`<b>Score ${run.score.toFixed(2)}: ${flag?'critical':'not critical'}.</b> Stockfish says ${p.critical?'critical':'not critical'}, so the network is ${flag===p.critical?'right':'wrong'}. It is right about 73% of the time.`;$('stage').textContent=`${run.s.length} multiplications and as many additions, for one position`;$('play').textContent='Run it again';on=false;return}
+ $('play').textContent=on?'Pause':'Play';
+ if(s){$('sum').textContent=s.say;$('stage').textContent=`Hours, minutes and seconds by hand. Step ${at} of ${run.s.length}`;if(s.l<3)$('u'+s.l).children[s.u].classList.add('now');if(s.l===1&&s.sq>=0)$('b0').querySelector(`[data-s="${s.sq}"]`).classList.add('on');if(s.l===2)$('u1').children[s.from].classList.add('now')}}
+function to(n){while(at<n)mark(at++)}
+function tick(now){const d=Math.min(100,now-last)/1000;last=now;if(on){t=Math.min(run.s.length*6,t+d*speed);to(Math.floor(t/6));show()}requestAnimationFrame(tick)}
+$('play').onclick=()=>{if(at>=run.s.length){begin();on=true}else on=!on;show()};
+$('skip').onclick=()=>{t=run.s.length*6;to(run.s.length);show()};
+$('other').onclick=()=>{which=(which+1)%P.length;on=!still;begin()};
+document.querySelectorAll('[data-x]').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.x===speed);b.onclick=()=>{speed=+b.dataset.x;document.querySelectorAll('[data-x]').forEach(c=>c.setAttribute('aria-pressed',c===b));on=at<run.s.length;show()}});
+begin();requestAnimationFrame(n=>{last=n;tick(n)});
+
+// the guessing game
+let q=1,seen=0,you=0,net=0;const order=P.map((_,i)=>(i+1)%P.length);
+function ask(){const p=P[order[q-1]];board($('b1'),p);$('turn').textContent=`${parse(p.fen).white?'White':'Black'} to move, seen from their side`;$('verdict').textContent='';$('yes').hidden=$('no').hidden=false;$('next').hidden=true;tally()}
+function tally(){$('tally').textContent=seen?`You: ${you} of ${seen}. Small network: ${net} of ${seen}.`:'Your score will appear here.'}
+function answer(a){const p=P[order[q-1]],n=p.net>=DATA.cut;seen++;you+=a===p.critical;net+=n===p.critical;board($('b1'),p,p.move);
+ $('verdict').innerHTML=`<p><b>${a===p.critical?'Right':'Not this time'}: it is ${p.critical?'critical':'not critical'}.</b> Stockfish plays ${p.san}, ${p.lead<.005?'and another move is just as good':`which leads the second-best move by ${p.lead.toFixed(2)} of a game point`}. ${p.critical?(p.forced?'The opponent\'s last move forced a reply, and strong players rarely miss these.':'Nothing forced it, which makes it a rare and harder kind.'):''}</p><p>The small network said ${n?'critical':'not critical'}.</p>`;
+ $('yes').hidden=$('no').hidden=true;$('next').hidden=false;$('next').textContent=seen%P.length?'Next position':'Start again';tally();$('next').focus({preventScroll:true})}
+$('yes').onclick=()=>answer(true);$('no').onclick=()=>answer(false);
+$('next').onclick=()=>{if(q===P.length){q=1;seen=you=net=0}else q++;ask()};ask();
+
+// size against time
+const N=[['2 units',1555,70.9,50],['4 and 4 units',3127,71.7,107],["Deutsch's 16 and 16",12691,72.5,520],['256 and 32 units',206211,72.9,8158],['One block, used 6 times',10211,79.4,729235],['Sliding, 32 channels',115659,81.5,1706850],['Sliding, 64 channels',493707,81.6,9228105],['Sliding, 128 channels',2429963,83.1,42097777]];
+const span=s=>{const u=[[31557600,'year'],[2629800,'month'],[86400,'day'],[3600,'hour'],[60,'minute']].find(([n,w])=>s>=n*(w==='month'?3:1.5))||[60,'minute'],v=Math.round(s/u[0]);return `${v} ${u[1]}${v===1?'':'s'}`};
+$('nets').innerHTML=N.map((n,i)=>`<button class="bar" data-n="${i}"><span>${n[0]}</span><span class="track"><u style="width:${n[2]}%"></u><s style="left:95%"></s></span><span class="num">${n[2].toFixed(0)}%</span></button>`).join('');
+function choose(i){const n=N[i],s=n[3]*6,d=new Date(Date.now()+s*1000),near=s<86400*2;document.querySelectorAll('[data-n]').forEach((b,j)=>{b.setAttribute('aria-pressed',i===j);b.classList.toggle('hot',i===j)});
+ $('done').textContent=d.toLocaleString('en-GB',near?{weekday:'long',hour:'numeric',minute:'2-digit'}:{day:'numeric',month:'long',year:'numeric'});
+ $('ndesc').innerHTML=`<b>${span(s)}</b> of non-stop sums: ${n[3].toLocaleString('en-GB')} multiplications and as many additions, from ${n[1].toLocaleString('en-GB')} memorised numbers.`}
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>choose(+b.dataset.n));choose(4);
+$('tab').innerHTML='<tr><th>Network</th><th>Numbers</th><th>Both right</th><th>Sums by hand</th></tr>'+N.map(n=>`<tr><td>${n[0]}</td><td>${n[1].toLocaleString('en-GB')}</td><td>${n[2].toFixed(1)}%</td><td>${span(n[3]*6)}</td></tr>`).join('');
+
+// false alarms
+const J=Object.keys(DATA.roc);$('judge').innerHTML=J.map(j=>`<option>${j}</option>`).join('');$('judge').value='Largest network';
+$('moves').innerHTML='<i></i>'.repeat(100);const crit=[7,23,38,56,71,92],ord=[...Array(100).keys()].filter(i=>!crit.includes(i)).sort((a,b)=>(a*37%101)-(b*37%101));
+function roc(){const f=+$('fa').value,c=DATA.roc[$('judge').value][f],k=Math.round(c*.06),a=Math.round(f*.94);$('fan').textContent=f+'%';
+ [...$('moves').children].forEach(e=>{e.className='';e.textContent=''});crit.forEach((m,i)=>{const e=$('moves').children[m];e.className=i<k?'c':'m';e.textContent=i<k?'✓':'!'});ord.slice(0,a).forEach(m=>$('moves').children[m].className='f');
+ $('key').innerHTML=`<div><b>${k}</b> critical, caught ✓</div><div><b>${6-k}</b> critical, missed !</div><div><b>${a}</b> false alarms</div><div><b>${94-a}</b> rightly left alone</div>`;
+ $('moves').setAttribute('aria-label',`Of 100 positions: ${k} critical caught, ${6-k} missed, ${a} false alarms`);
+ $('rocsay').innerHTML=`It catches <b>${c.toFixed(0)}%</b> of critical positions. ${c>=95&&f<=5?'That meets the goal: 95% caught with 5% false alarms or fewer.':'The goal is 95% caught with 5% false alarms or fewer.'}`}
+$('fa').oninput=$('judge').onchange=roc;roc();
+
+// ratings
+const R=[['Intuition alone',1448,0],['First move to mind when unsure',1752,0],['Counting material, shorter lines',1834,3.3],['Counting material, longest lines',1885,9],["Deutsch's method",1752,39],["Deutsch's network, longer lines",1873,174]];
+$('rates').innerHTML=R.map((r,i)=>`<div class="bar ${r[0].startsWith('Deutsch')?'hot':''}" data-r="${i}"><span>${r[0]}${r[2]?`, ${r[2]} h`:''}</span><span class="track"><u style="width:${r[1]/30}%"></u><s style="left:${2900/30}%"></s></span><span class="num">${r[1]}</span></div>`).join('')+'<p class="small" style="margin:8px">The line is 2900, about Carlsen\'s level. Orange-red bars use Deutsch\'s network.</p>';
+function hours(){const h=+$('hrs').value;$('hrn').textContent=h;let best=R[0];R.forEach((r,i)=>{const ok=r[2]<=h;document.querySelector(`[data-r="${i}"]`).classList.toggle('off',!ok);if(ok&&r[1]>best[1])best=r});
+ $('hrsay').textContent=`Best within ${h} hour${h===1?'':'s'}: ${best[0].split(',')[0].replace(/^[A-Z](?!eutsch)/,c=>c.toLowerCase())}, ${best[1]}. Still ${(2900-best[1]).toLocaleString('en-GB')} short of 2900.`}
+$('hrs').oninput=hours;hours();
+
+// the value of time
+const C=[['Counting attacks, 13 seconds a move',13,[16,2],[-27,-38]],['Six yes/no questions, 20 seconds',20,[21,21],[-30,-37]],['2-unit network, 47 seconds',47,[6,2],[-135,-137]]];let L=0;
+$('chk').innerHTML=C.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join('');
+function worth(){const c=C[+$('chk').value],r=+$('dbl').value,cost=r*Math.log2(136.5/(136.5-c[1])),v=c[2][L]-cost,n=Math.round(v);$('dbn').textContent=r;$('net').textContent=(n>0?'+':n<0?'−':'')+Math.abs(n)+' Elo';
+ const a=62.5+Math.min(0,v)/200*62.5*1.25,w=Math.abs(v)/200*62.5*1.25;$('zb').style.left=Math.max(0,a)+'%';$('zb').style.width=Math.min(w,a<0?62.5:37.5+(v<0?62.5:0))+'%';$('zb').style.background=v<0?'var(--hot)':'var(--mark)';
+ $('netsay').textContent=`The warning gave ${c[2][L]} Elo before its time was charged, with a margin of 10 to 20. The time it takes would cost ${Math.round(cost)}. In our matches between Stockfish players, with the time charged, the result was −${Math.abs(c[3][L])}.`}
+$('dbl').oninput=$('chk').onchange=worth;document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{L=+b.dataset.l;document.querySelectorAll('[data-l]').forEach(c=>c.setAttribute('aria-pressed',c===b));worth()});worth();
+self.check=()=>P.map(p=>Math.abs(plan(p).score-p.net)).reduce((a,b)=>Math.max(a,b));
+}
+</script></body></html>
